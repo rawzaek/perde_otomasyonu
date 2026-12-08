@@ -41,6 +41,10 @@ public class GlobalHataYakalayici {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(cevap);
     }
 
-
+    @ExceptionHandler
+    public ResponseEntity<HataCevabi> gecersizGiris(GecersizGirisException hata){
+        HataCevabi cevap = new HataCevabi(Instant.now(), HttpStatus.UNAUTHORIZED.value(), hata.getMessage(), null);
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(cevap);
+    }
 
 }
