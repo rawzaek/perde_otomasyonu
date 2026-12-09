@@ -4,16 +4,19 @@ import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 
-/**
- * JWT imzalama ayarı (HS256). Anahtar JWT_ANAHTAR ortam değişkeninden gelir.
- * Anahtar bean'i ayrı tutuldu: token doğrulayan JwtDecoder da aynı anahtarı kullanacak.
+/*
+ * JWT ayarı (HS256). Anahtar JWT_ANAHTAR ortam değişkeninden gelir.
+ * Token'ı imzalayan JwtEncoder ile doğrulayan JwtDecoder aynı anahtarı kullanır.
  */
 @Configuration
 public class JwtConfig {
@@ -30,6 +33,12 @@ public class JwtConfig {
     @Bean
     public JwtEncoder jwtEncoder(SecretKey jwtAnahtari) {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtAnahtari));
+    }
+
+    // Gelen token'ın imzasını ve süresini (exp) kontrol eder. Güvenlik ayarı bu bean'i kullanır.
+    @Bean
+    public JwtDecoder jwtDecoder(SecretKey jwtAnahtari) {
+        return NimbusJwtDecoder.withSecretKey(jwtAnahtari).macAlgorithm(MacAlgorithm.HS256).build();
     }
 
 }
