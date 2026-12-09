@@ -9,9 +9,10 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
- * İmzalı JWT üretir. Token içeriği: sub (çalışan id), rol, dukkanId, iat, exp.
+ * İmzalı JWT üretir. Token içeriği: sub (çalışan id), rol, iat, exp; varsa dukkanId ve yetkiler.
  * E-posta ve şifre token'a girmez. Uyelik sınıflarını bilmez, değerleri hazır alır.
  */
 @Component
@@ -25,17 +26,22 @@ public class TokenUretici {
         this.sureSaniye = sureSaniye;
     }
 
-    public String uret(Long calisanId, String rol, Long dukkanId) {
+    // dukkanId ve yetkiler null verilirse token'a hiç konmaz (terzi için dükkan yok; patronun yetki listesi yok).
+    public String uret(Long calisanId, String rol, Long dukkanId, List<String> yetkiler) {
         Instant simdi = Instant.now();
-        JwtClaimsSet icerik = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder icerik = JwtClaimsSet.builder()
                 .subject(String.valueOf(calisanId))
                 .claim("rol", rol)
-                .claim("dukkanId", dukkanId)
                 .issuedAt(simdi)
-                .expiresAt(simdi.plusSeconds(sureSaniye))
-                .build();
+                .expiresAt(simdi.plusSeconds(sureSaniye));
+        if (dukkanId != null) {
+            icerik.claim("dukkanId", dukkanId);
+        }
+        if (yetkiler != null) {
+            icerik.claim("yetkiler", yetkiler);
+        }
         JwsHeader baslik = JwsHeader.with(MacAlgorithm.HS256).build();
-        return jwtEncoder.encode(JwtEncoderParameters.from(baslik, icerik)).getTokenValue();
+        return jwtEncoder.encode(JwtEncoderParameters.from(baslik, icerik.build())).getTokenValue();
     }
 
     public long getSureSaniye() {

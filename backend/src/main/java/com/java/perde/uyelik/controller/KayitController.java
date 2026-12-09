@@ -1,7 +1,11 @@
 package com.java.perde.uyelik.controller;
 
 import com.java.perde.uyelik.dto.request.DukkanOlusturRequest;
+import com.java.perde.uyelik.dto.request.KatilRequest;
+import com.java.perde.uyelik.dto.request.TerziKayitRequest;
+import com.java.perde.uyelik.dto.response.ElemanResponse;
 import com.java.perde.uyelik.dto.response.PatronResponse;
+import com.java.perde.uyelik.dto.response.TerziResponse;
 import com.java.perde.uyelik.service.KayitService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +29,20 @@ public class KayitController {
     @PostMapping("/dukkan")
     public ResponseEntity<PatronResponse> dukkanOlustur(@Valid @RequestBody DukkanOlusturRequest istek) {
         PatronResponse cevap = kayitService.dukkanOlustur(istek);
+        return ResponseEntity.status(HttpStatus.CREATED).body(cevap);
+    }
+
+    // POST /api/kayit/katil -> "Kod gir": davet koduyla eleman olarak katılır.
+    @PostMapping("/katil")
+    public ResponseEntity<ElemanResponse> katil(@Valid @RequestBody KatilRequest istek) {
+        ElemanResponse cevap = kayitService.elemanKatil(istek);
+        return ResponseEntity.status(HttpStatus.CREATED).body(cevap);
+    }
+
+    // POST /api/kayit/terzi -> "Terzi olarak kaydol": kodsuz, bağımsız hesap.
+    @PostMapping("/terzi")
+    public ResponseEntity<TerziResponse> terziKayit(@Valid @RequestBody TerziKayitRequest istek) {
+        TerziResponse cevap = kayitService.terziKayit(istek);
         return ResponseEntity.status(HttpStatus.CREATED).body(cevap);
     }
 
