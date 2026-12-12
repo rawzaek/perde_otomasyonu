@@ -10,10 +10,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /** Müşteri uç noktaları. Dükkan bilgisi istekten değil, giriş yapanın token'ından alınır. */
 @RestController
@@ -22,6 +27,25 @@ import org.springframework.web.bind.annotation.RestController;
 public class MusteriController {
 
     private final MusteriService musteriService;
+
+    // GET /api/musteri?ad=ayşe&meslek=öğretmen -> dükkanın müşterileri, adresleriyle (sipariş açarken seçmek için).
+    // ad: ad ya da soyad içinde arar, meslek: meslek içinde; ikisi de isteğe bağlı.
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA')")
+    @GetMapping
+    public ResponseEntity<List<MusteriResponse>> listele(@AuthenticationPrincipal Jwt token,
+                                                        @RequestParam(required = false) String ad,
+                                                        @RequestParam(required = false) String meslek) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        return ResponseEntity.ok(musteriService.listele(dukkanId, ad, meslek));
+    }
+
+    // GET /api/musteri/{id} -> tek müşteri, adresleriyle. Başka dükkanınsa 404.
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA')")
+    @GetMapping("/{id}")
+    public ResponseEntity<MusteriResponse> detay(@AuthenticationPrincipal Jwt token, @PathVariable Long id) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        return ResponseEntity.ok(musteriService.detay(dukkanId, id));
+    }
 
     // POST /api/musteri -> müşteri ve adres(ler)ini kaydeder. Başarılıysa 201 döner.
     // Patron ya da SIPARIS_OLUSTURMA yetkisi olan eleman yapabilir; terzi yapamaz (403).
