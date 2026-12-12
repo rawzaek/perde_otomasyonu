@@ -55,4 +55,15 @@ public class DahiliFiyatKalemiServiceImpl implements DahiliFiyatKalemiService {
         return kalemMapper.cevabaCevir(kalem);
     }
 
+    // Kural (karar, 12 Aralık): dikiş fiyatı, dahili listede adı tam olarak bu olan satırdan okunur.
+    public static final String DIKIS_KALEMI_ADI = "Dikiş";
+
+    @Override
+    @Transactional(readOnly = true)
+    public DahiliFiyatKalemi dikisKalemi(Long dukkanId) {
+        return kalemRepository.findByDukkanIdAndAd(dukkanId, DIKIS_KALEMI_ADI)
+                .orElseThrow(() -> new IsKuraliException(
+                        "Dahili fiyat listesinde '" + DIKIS_KALEMI_ADI + "' satırı yok"));
+    }
+
 }

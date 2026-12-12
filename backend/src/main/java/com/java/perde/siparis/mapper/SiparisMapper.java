@@ -1,0 +1,120 @@
+package com.java.perde.siparis.mapper;
+
+import com.java.perde.katalog.entity.KatalogKalemi;
+import com.java.perde.katalog.enums.StorTuru;
+import com.java.perde.siparis.dto.request.OlcuIstegi;
+import com.java.perde.siparis.dto.response.OlcuResponse;
+import com.java.perde.siparis.dto.response.SiparisDurumResponse;
+import com.java.perde.siparis.dto.response.SiparisKalemiResponse;
+import com.java.perde.siparis.dto.response.SiparisOzetResponse;
+import com.java.perde.siparis.dto.response.SiparisResponse;
+import com.java.perde.siparis.entity.KumasliKalem;
+import com.java.perde.siparis.entity.MekanizmaliKalem;
+import com.java.perde.siparis.entity.Olcu;
+import com.java.perde.siparis.entity.Siparis;
+import com.java.perde.siparis.entity.SiparisKalemi;
+import com.java.perde.siparis.enums.SiparisDurumKodu;
+import com.java.perde.siparis.fiyat.FiyatSonucu;
+import com.java.perde.uyelik.entity.Calisan;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** Sipariş için DTO ile entity arasında dönüşümler. Kayıt ve katalog araması servisin işidir. */
+@Component
+public class SiparisMapper {
+
+    // İstekteki ölçüyü kaleme bağlı bir Olcu'ya çevirir. kesin: evde alınan ölçü mü (true) yoksa tahmini mi (false).
+    public Olcu olcuOlustur(OlcuIstegi istek, SiparisKalemi kalem, boolean kesin) {
+        Olcu olcu = new Olcu();
+        olcu.setKalem(kalem);
+        olcu.setEn(istek.en());
+        olcu.setBoy(istek.boy());
+        olcu.setPileOrani(istek.pileOrani());
+        olcu.setCamAciklamasi(istek.camAciklamasi() == null ? null : istek.camAciklamasi().trim());
+        olcu.setKesinOlcu(kesin);
+        return olcu;
+    }
+
+    // Hesaplanan fiyatları kaleme kopyalar: katalog fiyatı sonradan değişse de siparişin fiyatı değişmez.
+    public void fiyatlariYaz(SiparisKalemi kalem, FiyatSonucu sonuc) {
+        kalem.setAlisFiyati(sonuc.getAlisFiyati());
+        kalem.setIscilikUcreti(sonuc.getIscilikUcreti());
+        kalem.setKarTutari(sonuc.getKarTutari());
+        kalem.setSatisFiyati(sonuc.getSatisFiyati());
+    }
+
+    // maliyetGorunur false ise (eleman) alış, işçilik ve kâr boş döner; satış fiyatı ve ücret görünür.
+    // olculerKalemBasina: kalem id -> o kalemin ölçüleri. uyarilar servis tarafından role göre hazırlanmış gelir.
+    public SiparisResponse siparisCevabi(Siparis siparis, List<SiparisKalemi> kalemler,
+                                         Map<Long, List<Olcu>> olculerKalemBasina,
+                                         List<String> uyarilar, boolean maliyetGorunur) {
+        List<SiparisKalemiResponse> kalemCevaplari = new ArrayList<>();
+        for (SiparisKalemi kalem : kalemler) {
+            List<Olcu> olculer = olculerKalemBasina.getOrDefault(kalem.getId(), List.of());
+            kalemCevaplari.add(kalemCevabi(kalem, olculer, maliyetGorunur));
+        }
+        Calisan olcuyuAlan = siparis.getOlcuyuAlan();
+        return new SiparisResponse(
+                siparis.getId(),
+                siparis.getMusteri().getId(),
+                siparis.getMusteri().getAd() + " " + siparis.getMusteri().getSoyad(),
+                siparis.getAdres().getId(),
+                siparis.getDurum(),
+                siparis.getTahminiUcret(),
+                olcuyuAlan == null ? null : olcuyuAlan.getId(),
+                olcuyuAlan == null ? null : olcuyuAlan.getAd() + " " + olcuyuAlan.getSoyad(),
+                kalemCevaplari,
+                uyarilar
+        );
+    }
+
+    private SiparisKalemiResponse kalemCevabi(SiparisKalemi kalem, List<Olcu> olculer, boolean maliyetGorunur) {
+        List<OlcuResponse> olcuCevaplari = new ArrayList<>();
+        for (Olcu olcu : olculer) {
+            olcuCevaplari.add(new OlcuResponse(olcu.getId(), olcu.getEn(), olcu.getBoy(), olcu.getPileOrani(),
+                    olcu.getCamAciklamasi(), olcu.isKesinOlcu()));
+        }
+        KatalogKalemi katalogKalemi = kalem.katalogKalemi(); // Alt sınıf kendi kumaşını/modelini verir
+        // Kumaş metresi sadece kumaşlı kalemde, stor türü sadece mekanizmalı kalemde vardır
+        BigDecimal kumasMetresi = kalem instanceof KumasliKalem ? ((KumasliKalem) kalem).getKumasMetresi() : null;
+        StorTuru storTuru = kalem instanceof MekanizmaliKalem ? ((MekanizmaliKalem) kalem).getStorTuru() : null;
+        return new SiparisKalemiResponse(
+                kalem.getId(),
+                kalem.getUrunTuru().getId(),
+                kalem.getUrunTuru().getAd(),
+                kalem.getUrunTuru().getAile(),
+                katalogKalemi.getId(),
+                katalogKalemi.getAd(),
+                kalem.getOdaAdi(),
+                storTuru,
+                kumasMetresi,
+                maliyetGorunur ? kalem.getAlisFiyati() : null,
+                maliyetGorunur ? kalem.getIscilikUcreti() : null,
+                maliyetGorunur ? kalem.getKarTutari() : null,
+                kalem.getSatisFiyati(),
+                olcuCevaplari
+        );
+    }
+
+    // Liste satırı. Müşteri listeleme sorgusunda birlikte yüklenmiş olmalı (ek sorgu olmasın diye).
+    public SiparisOzetResponse ozetCevabi(Siparis siparis, long kalemSayisi) {
+        return new SiparisOzetResponse(
+                siparis.getId(),
+                siparis.getMusteri().getId(),
+                siparis.getMusteri().getAd() + " " + siparis.getMusteri().getSoyad(),
+                siparis.getDurum(),
+                siparis.getTahminiUcret(),
+                kalemSayisi,
+                siparis.getOlusturulmaZamani()
+        );
+    }
+
+    public SiparisDurumResponse durumCevabi(Siparis siparis, SiparisDurumKodu oncekiDurum) {
+        return new SiparisDurumResponse(siparis.getId(), oncekiDurum, siparis.getDurum());
+    }
+
+}

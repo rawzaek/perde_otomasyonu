@@ -20,4 +20,7 @@ public interface DahiliFiyatKalemiRepository extends JpaRepository<DahiliFiyatKa
 
     List<DahiliFiyatKalemi> findByDukkanIdOrderByAd(Long dukkanId);
 
+    // Dükkanın listesinde adı tam olarak verilen ad olan satır (ör. "Dikiş")
+    Optional<DahiliFiyatKalemi> findByDukkanIdAndAd(Long dukkanId, String ad);
+
 }

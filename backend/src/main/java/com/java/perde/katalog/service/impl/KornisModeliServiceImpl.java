@@ -66,4 +66,11 @@ public class KornisModeliServiceImpl implements KornisModeliService {
                 .orElseThrow(() -> new KayitBulunamadiException("Tedarikçi bulunamadı"));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public KornisModeli dukkaninKornisModeliniGetir(Long dukkanId, Long id) {
+        return kornisModeliRepository.findByIdAndDukkanId(id, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Korniş modeli bulunamadı"));
+    }
+
 }
