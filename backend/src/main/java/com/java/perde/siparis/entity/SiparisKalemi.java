@@ -1,5 +1,6 @@
 package com.java.perde.siparis.entity;
 
+import com.java.perde.katalog.entity.KatalogKalemi;
 import com.java.perde.katalog.entity.UrunTuru;
 import com.java.perde.ortak.entity.BaseEntity;
 import jakarta.persistence.Column;
@@ -51,5 +52,9 @@ public abstract class SiparisKalemi extends BaseEntity {
 
     @Column(precision = 12, scale = 2)
     private BigDecimal satisFiyati; // Müşteriye söylenen kalem fiyatı
+
+    // Kalemin seçilen katalog kaydı (kumaş, stor/jaluzi modeli ya da korniş modeli); alış fiyatı ve adı buradan okunur.
+    // Soyut: her alt sınıf kendi alanını döner. Adı "get" ile başlamaz, veritabanı alanı sanılmasın.
+    public abstract KatalogKalemi katalogKalemi();
 
 }

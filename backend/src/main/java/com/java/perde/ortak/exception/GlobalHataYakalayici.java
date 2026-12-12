@@ -10,6 +10,7 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.Instant;
@@ -78,6 +79,12 @@ public class GlobalHataYakalayici {
     }
 
     // Diğer tüm beklenmeyen hatalar. Ayrıntı dışarıya verilmez, sadece sunucu günlüğüne yazılır.
+    // Adres ya da sorgu parametresi yanlış tipte geldiğinde (ör. /api/siparisler/abc ya da ?durum=YANLIS). 500 değil 400.
+    @ExceptionHandler
+    public ResponseEntity<HataCevabi> yanlisParametre(MethodArgumentTypeMismatchException hata){
+        return hataCevabi(HttpStatus.BAD_REQUEST, "Geçersiz değer: " + hata.getName() + " = " + hata.getValue());
+    }
+
     @ExceptionHandler
     public ResponseEntity<HataCevabi> beklenmeyenHata(Exception hata){
         log.error("Beklenmeyen hata", hata);

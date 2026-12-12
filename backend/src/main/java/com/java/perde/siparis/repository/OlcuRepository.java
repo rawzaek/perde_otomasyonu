@@ -12,4 +12,7 @@ public interface OlcuRepository extends JpaRepository<Olcu, Long> {
     // Bir kalemin bütün ölçüleri (her cam için bir satır)
     List<Olcu> findByKalemId(Long kalemId);
 
+    // Bir siparişin bütün kalemlerinin ölçüleri tek sorguda (cevapta kalemlere dağıtılır)
+    List<Olcu> findByKalemSiparisIdOrderById(Long siparisId);
+
 }

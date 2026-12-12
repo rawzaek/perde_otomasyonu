@@ -15,7 +15,9 @@ public record SiparisResponse(
         String musteriAdSoyad,
         Long adresId,
         SiparisDurumKodu durum,
-        BigDecimal tahminiUcret,
+        BigDecimal tahminiUcret,  // Ölçü girildikten sonra ölçü sonrası fiyatı gösterir
+        Long olcuyuAlanId,         // Ölçü girilene kadar boş
+        String olcuyuAlanAdSoyad,
         List<SiparisKalemiResponse> kalemler,
         List<String> uyarilar
 ) {

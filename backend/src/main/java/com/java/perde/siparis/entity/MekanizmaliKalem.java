@@ -3,6 +3,7 @@ package com.java.perde.siparis.entity;
 import com.java.perde.katalog.entity.StorJaluziModeli;
 import com.java.perde.katalog.enums.StorTuru;
 import jakarta.persistence.Column;
+import com.java.perde.katalog.entity.KatalogKalemi;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -27,5 +28,10 @@ public class MekanizmaliKalem extends SiparisKalemi {
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private StorTuru storTuru; // Sadece storda dolu; jaluzide boş. Zebrada kumaş katsayısı 2'dir.
+
+    @Override
+    public KatalogKalemi katalogKalemi() {
+        return model;
+    }
 
 }

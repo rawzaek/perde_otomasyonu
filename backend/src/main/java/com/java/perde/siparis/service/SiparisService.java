@@ -1,17 +1,44 @@
 package com.java.perde.siparis.service;
 
+import com.java.perde.siparis.dto.request.KalemEkleRequest;
+import com.java.perde.siparis.dto.request.OlcuKaydetRequest;
 import com.java.perde.siparis.dto.request.SiparisOlusturRequest;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
+import com.java.perde.siparis.dto.response.SiparisOzetResponse;
 import com.java.perde.siparis.dto.response.SiparisResponse;
+import com.java.perde.siparis.enums.SiparisDurumKodu;
+
+import java.util.List;
+import java.util.Set;
 
 /** Sipariş iş mantığı arayüzü. */
 public interface SiparisService {
 
-    // Siparişi kalemleri ve tahmini ölçüleriyle kaydeder, her kalemin fiyatını hesaplar.
-    // maliyetGorunur: cevapta alış/işçilik/kâr gösterilsin mi (sadece patron için true).
+    // Siparişi kalemleri ve (varsa) tahmini ölçüleriyle kaydeder, ölçüsü olan kalemlerin fiyatını hesaplar.
+    // maliyetGorunur: cevapta alış/işçilik/kâr ve patron uyarıları gösterilsin mi (sadece patron için true).
     SiparisResponse olustur(Long dukkanId, SiparisOlusturRequest istek, boolean maliyetGorunur);
 
+    // Kalemin ölçülerini evde alınan ölçülerle değiştirir, fiyatı yeniden hesaplar, siparişin ücretini günceller.
+    // İlk ölçüyü giren çalışan "işi alan" olur; sonraki düzenlemeleri sadece o ve patron yapabilir (başkası 403).
+    SiparisResponse olculeriKaydet(Long dukkanId, Long calisanId, boolean patron,
+                                   Long siparisId, Long kalemId, OlcuKaydetRequest istek);
+
+    // Siparişe kalem ekler (her oda için ayrı kalem). Sadece Talep Alındı / Ölçü Bekliyor; işi alan belliyse o ya da patron.
+    SiparisResponse kalemEkle(Long dukkanId, Long calisanId, boolean patron, Long siparisId, KalemEkleRequest istek);
+
+    // Kalemi ve ölçülerini siler, ücreti günceller. Son kalem silinemez (400). Durum ve kişi kuralları ekleme ile aynı.
+    SiparisResponse kalemSil(Long dukkanId, Long calisanId, boolean patron, Long siparisId, Long kalemId);
+
+    // Dükkanın siparişleri, en yeni üstte. durum/musteriArama boşsa süzülmez. Teslim edilenler varsayılan gizli;
+    // patron teslimEdilenler=true ile görebilir, eleman hiç göremez.
+    List<SiparisOzetResponse> listele(Long dukkanId, boolean patron, SiparisDurumKodu durum,
+                                      String musteriArama, boolean teslimEdilenler);
+
+    // Sipariş, kalemler ve ölçüler. Başka dükkanınsa ya da (eleman için) teslim edilmişse 404.
+    SiparisResponse detay(Long dukkanId, boolean patron, Long siparisId);
+
     // Siparişi bir sonraki duruma geçirir. Sipariş bu dükkanın değilse ya da yoksa 404, son durumdaysa 400.
-    SiparisDurumResponse durumIlerlet(Long dukkanId, Long siparisId);
+    // Eleman, şu anki durumun istediği yetkiye sahip olmalı (yoksa 403); yetkiler token'daki adlarıyla (ör. "OLCU_GIRME_DUZENLEME").
+    SiparisDurumResponse durumIlerlet(Long dukkanId, boolean patron, Set<String> yetkiler, Long siparisId);
 
 }

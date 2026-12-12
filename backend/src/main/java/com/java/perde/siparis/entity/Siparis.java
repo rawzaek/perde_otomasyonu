@@ -4,8 +4,10 @@ import com.java.perde.ortak.entity.BaseEntity;
 import com.java.perde.siparis.durum.SiparisDurumlari;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.uyelik.entity.Adres;
+import com.java.perde.uyelik.entity.Calisan;
 import com.java.perde.uyelik.entity.Dukkan;
 import com.java.perde.uyelik.entity.Musteri;
+import com.java.perde.uyelik.enums.Yetki;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -49,6 +51,13 @@ public class Siparis extends BaseEntity {
     // Tahmini ölçüyle hesaplanan ücret; ölçü gelmeden önce boş olabilir
     @Column(precision = 12, scale = 2) // Para: numeric(12,2), Java'da BigDecimal
     private BigDecimal tahminiUcret;
+    // Not: evde ölçü girilince bu alan ölçü sonrası fiyatla üstüne yazılır (karar, 12 Aralık); ad değiştirilmedi.
+
+    // Siparişe ilk ölçüyü giren çalışan ("işi alan"). Sonraki ölçü düzenlemelerini sadece o ve patron yapabilir.
+    // Ölçü girilene kadar boştur. Sprint 6'da iş sistemi gelince "işi alan" oradan okunacak.
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "olcuyu_alan_id")
+    private Calisan olcuyuAlan;
 
     /**
      * State deseninde "Context" rolü: sipariş, ilerletme işini kendi durum nesnesine devreder.
@@ -57,6 +66,24 @@ public class Siparis extends BaseEntity {
      */
     public void durumuIlerlet() {
         this.durum = SiparisDurumlari.kodundan(this.durum).sonraki().kod();
+    }
+
+    // Ölçü girilebilir mi sorusu da durum nesnesine sorulur (State): kural siparişte değil, durum sınıfında.
+    public boolean olcuDegistirilebilir() {
+        return SiparisDurumlari.kodundan(this.durum).olcuDegistirilebilir();
+    }
+
+    public boolean kalemDegistirilebilir() {
+        return SiparisDurumlari.kodundan(this.durum).kalemDegistirilebilir();
+    }
+
+    // Şu anki durumdan ilerletmek için elemanın sahip olması gereken yetki (son durumda null)
+    public Yetki ilerletmeYetkisi() {
+        return SiparisDurumlari.kodundan(this.durum).ilerletmeYetkisi();
+    }
+
+    public boolean ilerlemekIcinOlcuGerekir() {
+        return SiparisDurumlari.kodundan(this.durum).ilerlemekIcinOlcuGerekir();
     }
 
 }

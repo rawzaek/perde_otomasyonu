@@ -1,8 +1,12 @@
 package com.java.perde.siparis.controller;
 
+import com.java.perde.siparis.dto.request.KalemEkleRequest;
+import com.java.perde.siparis.dto.request.OlcuKaydetRequest;
 import com.java.perde.siparis.dto.request.SiparisOlusturRequest;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
+import com.java.perde.siparis.dto.response.SiparisOzetResponse;
 import com.java.perde.siparis.dto.response.SiparisResponse;
+import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.service.SiparisService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -11,12 +15,19 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** Sipariş uç noktaları. Dükkan bilgisi token'dan alınır. */
 @RestController
@@ -25,6 +36,29 @@ import org.springframework.web.bind.annotation.RestController;
 public class SiparisController {
 
     private final SiparisService siparisService;
+
+    // GET /api/siparisler -> dükkanın siparişleri, en yeni üstte.
+    // İsteğe bağlı: ?durum=OLCU_BEKLIYOR, ?musteri=ayşe (ad-soyad içinde arar), ?teslimEdilenler=true (sadece patron).
+    // Patron, sipariş görüntüleme ya da ölçü yetkili eleman. Yanlış durum değeri 400.
+    @GetMapping
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_GORUNTULEME') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
+    public ResponseEntity<List<SiparisOzetResponse>> listele(@AuthenticationPrincipal Jwt token,
+                                                             @RequestParam(required = false) SiparisDurumKodu durum,
+                                                             @RequestParam(required = false) String musteri,
+                                                             @RequestParam(defaultValue = "false") boolean teslimEdilenler) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
+        return ResponseEntity.ok(siparisService.listele(dukkanId, patron, durum, musteri, teslimEdilenler));
+    }
+
+    // GET /api/siparisler/{id} -> sipariş, kalemler ve her kalemin ölçüleri. Yetki listeyle aynı.
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_GORUNTULEME') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
+    public ResponseEntity<SiparisResponse> detay(@AuthenticationPrincipal Jwt token, @PathVariable Long id) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
+        return ResponseEntity.ok(siparisService.detay(dukkanId, patron, id));
+    }
 
     // POST /api/siparisler -> siparişi kalemleri ve tahmini ölçüleriyle oluşturur, tahmini ücreti hesaplar. 201 döner.
     // Patron ya da SIPARIS_OLUSTURMA yetkisi olan eleman (müşteri kaydındaki kuralla aynı).
@@ -39,14 +73,62 @@ public class SiparisController {
         return ResponseEntity.status(HttpStatus.CREATED).body(cevap);
     }
 
+    // PUT /api/siparisler/{id}/kalemler/{kalemId}/olculer -> kalemin ölçülerini evde alınanlarla değiştirir,
+    // fiyatı yeniden hesaplar. Aynı istek hem ilk giriş hem düzenleme. Patron ya da OLCU_GIRME_DUZENLEME yetkili eleman.
+    // İlk ölçüyü giren "işi alan" olur; başka eleman sonradan düzenlemeye çalışırsa 403. Teslim edilmişse 400.
+    @PutMapping("/{id}/kalemler/{kalemId}/olculer")
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
+    public ResponseEntity<SiparisResponse> olculeriKaydet(@AuthenticationPrincipal Jwt token,
+                                                          @PathVariable Long id,
+                                                          @PathVariable Long kalemId,
+                                                          @Valid @RequestBody OlcuKaydetRequest istek) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        Long calisanId = Long.valueOf(token.getSubject()); // Token'ın "sub" alanı çalışanın id'si
+        boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
+        return ResponseEntity.ok(siparisService.olculeriKaydet(dukkanId, calisanId, patron, id, kalemId, istek));
+    }
+
+    // POST /api/siparisler/{id}/kalemler -> siparişe kalem ekler (ör. evde yeni oda çıktı). 201 ve güncel sipariş.
+    // Sadece Talep Alındı / Ölçü Bekliyor (400). İşi alan belliyse sadece o ve patron (403).
+    @PostMapping("/{id}/kalemler")
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
+    public ResponseEntity<SiparisResponse> kalemEkle(@AuthenticationPrincipal Jwt token,
+                                                     @PathVariable Long id,
+                                                     @Valid @RequestBody KalemEkleRequest istek) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        Long calisanId = Long.valueOf(token.getSubject());
+        boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
+        SiparisResponse cevap = siparisService.kalemEkle(dukkanId, calisanId, patron, id, istek);
+        return ResponseEntity.status(HttpStatus.CREATED).body(cevap);
+    }
+
+    // DELETE /api/siparisler/{id}/kalemler/{kalemId} -> kalemi ve ölçülerini siler. 200 ve güncel sipariş.
+    // Son kalem silinemez (400). Durum ve kişi kuralları kalem eklemeyle aynı.
+    @DeleteMapping("/{id}/kalemler/{kalemId}")
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
+    public ResponseEntity<SiparisResponse> kalemSil(@AuthenticationPrincipal Jwt token,
+                                                    @PathVariable Long id,
+                                                    @PathVariable Long kalemId) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        Long calisanId = Long.valueOf(token.getSubject());
+        boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
+        return ResponseEntity.ok(siparisService.kalemSil(dukkanId, calisanId, patron, id, kalemId));
+    }
+
     // PUT /api/siparisler/{id}/durum/ilerlet -> siparişi bir sonraki duruma geçirir. Gövde (body) yok.
-    // Sadece patron. Sipariş yoksa ya da başka dükkanınsa 404, son durumdaysa 400.
+    // Sipariş yoksa ya da başka dükkanınsa 404, son durumdaysa ya da ölçüsü eksik kalem varsa 400.
+    // Kapıda kaba kontrol: patron ya da ilerletmeyle ilgili yetkilerden biri olan eleman.
+    // Hangi yetkinin gerektiğine siparişin şu anki durumu karar verir (serviste kontrol edilir, yoksa 403).
     @PutMapping("/{id}/durum/ilerlet")
-    @PreAuthorize("hasRole('PATRON')")
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA') "
+            + "or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME') or hasAuthority('YETKI_TESLIM_VE_MONTAJ')")
     public ResponseEntity<SiparisDurumResponse> durumIlerlet(@AuthenticationPrincipal Jwt token,
                                                               @PathVariable Long id) {
         Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
-        return ResponseEntity.ok(siparisService.durumIlerlet(dukkanId, id));
+        boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
+        List<String> tokenYetkileri = token.getClaimAsStringList("yetkiler"); // Patronda yok (null)
+        Set<String> yetkiler = tokenYetkileri == null ? Set.of() : new HashSet<>(tokenYetkileri);
+        return ResponseEntity.ok(siparisService.durumIlerlet(dukkanId, patron, yetkiler, id));
     }
 
 }
