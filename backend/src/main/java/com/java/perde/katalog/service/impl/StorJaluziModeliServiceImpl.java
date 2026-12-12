@@ -82,4 +82,11 @@ public class StorJaluziModeliServiceImpl implements StorJaluziModeliService {
         return urunTuru;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public StorJaluziModeli dukkaninStorJaluziModeliniGetir(Long dukkanId, Long id) {
+        return modelRepository.findByIdAndDukkanId(id, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Stor/jaluzi modeli bulunamadı"));
+    }
+
 }

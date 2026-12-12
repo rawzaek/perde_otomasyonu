@@ -12,7 +12,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import java.util.List;
+import com.java.perde.ortak.exception.KayitBulunamadiException;
 
 /** Ürün türü iş mantığı. Her dükkan sadece kendi ürün türlerini görür ve ekler. */
 @Service
@@ -40,6 +41,13 @@ public class UrunTuruServiceImpl implements UrunTuruService {
         return urunTuruRepository.findByDukkanIdOrderByAd(dukkanId).stream()
                 .map(urunTuruMapper::cevabaCevir)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UrunTuru dukkaninUrunTurunuGetir(Long dukkanId, Long id) {
+        return urunTuruRepository.findByIdAndDukkanId(id, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Ürün türü bulunamadı"));
     }
 
 }

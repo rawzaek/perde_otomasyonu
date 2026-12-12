@@ -1,5 +1,6 @@
 package com.java.perde.uyelik.service.impl;
 
+import com.java.perde.ortak.exception.KayitBulunamadiException;
 import com.java.perde.uyelik.dto.request.MusteriKaydiRequest;
 import com.java.perde.uyelik.dto.response.MusteriResponse;
 import com.java.perde.uyelik.entity.Adres;
@@ -38,6 +39,20 @@ public class MusteriServiceImpl implements MusteriService {
         adresRepository.saveAll(adresler);
 
         return musteriMapper.cevabaCevir(musteri, adresler, dukkanId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Musteri dukkaninMusterisiniGetir(Long dukkanId, Long musteriId) {
+        return musteriRepository.findByIdAndDukkanId(musteriId, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Müşteri bulunamadı"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Adres musterininAdresiniGetir(Long musteriId, Long adresId) {
+        return adresRepository.findByIdAndMusteriId(adresId, musteriId)
+                .orElseThrow(() -> new KayitBulunamadiException("Adres bulunamadı"));
     }
 
 }

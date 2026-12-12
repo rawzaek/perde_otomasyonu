@@ -66,4 +66,11 @@ public class KumasServiceImpl implements KumasService {
                 .orElseThrow(() -> new KayitBulunamadiException("Tedarikçi bulunamadı"));
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Kumas dukkaninKumasiniGetir(Long dukkanId, Long id) {
+        return kumasRepository.findByIdAndDukkanId(id, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Kumaş bulunamadı"));
+    }
+
 }

@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 /** Kâr kuralı iş mantığı. Bir ürün türü için tek kural vardır; ikinci kayıt mevcut kuralı günceller. */
 @Service
@@ -51,6 +52,12 @@ public class KarKuraliServiceImpl implements KarKuraliService {
         return karKuraliRepository.findByDukkanIdOrderByUrunTuruAd(dukkanId).stream()
                 .map(karKuraliMapper::cevabaCevir)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<KarKurali> urunTuruKarKuraliBul(Long dukkanId, Long urunTuruId) {
+        return karKuraliRepository.findByDukkanIdAndUrunTuruId(dukkanId, urunTuruId);
     }
 
 }

@@ -3,7 +3,8 @@ package com.java.perde.katalog.service;
 import com.java.perde.katalog.dto.request.StorJaluziModeliRequest;
 import com.java.perde.katalog.dto.response.StorJaluziModeliResponse;
 
-import java.util.List;
+import java.util.List;
+import com.java.perde.katalog.entity.StorJaluziModeli;
 
 /** Stor/jaluzi modeli iş mantığı arayüzü. */
 public interface StorJaluziModeliService {
@@ -16,5 +17,10 @@ public interface StorJaluziModeliService {
 
     // Dükkanın modelini günceller. Model bu dükkanın değilse "bulunamadı" hatası verir.
     StorJaluziModeliResponse guncelle(Long dukkanId, Long id, StorJaluziModeliRequest istek);
+
+    // --- Modüller arası kullanım: başka modüllerin servisleri (ör. sipariş) çağırır, entity döner.
+    // Çağıran tarafın @Transactional işlemi içinde kullanılmalıdır (LAZY alanlar ancak orada okunur).
+    // Dükkanın StorJaluziModeli kaydı; yoksa ya da başka dükkanınsa "bulunamadı" (404).
+    StorJaluziModeli dukkaninStorJaluziModeliniGetir(Long dukkanId, Long id);
 
 }
