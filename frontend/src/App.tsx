@@ -1,0 +1,65 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { SIPARIS_GOREN_YETKILER } from './api/siparis.ts'
+import KorumaliAlan from './bilesenler/KorumaliAlan.tsx'
+import Yerlesim from './bilesenler/Yerlesim.tsx'
+import OturumSaglayici from './oturum/OturumSaglayici.tsx'
+import AnaSayfa from './sayfalar/AnaSayfa.tsx'
+import DavetKoduSayfasi from './sayfalar/DavetKoduSayfasi.tsx'
+import DukkanEkleSayfasi from './sayfalar/DukkanEkleSayfasi.tsx'
+import GirisSayfasi from './sayfalar/GirisSayfasi.tsx'
+import KatalogSayfasi from './sayfalar/KatalogSayfasi.tsx'
+import KayitSayfasi from './sayfalar/KayitSayfasi.tsx'
+import MusteriSayfasi from './sayfalar/MusteriSayfasi.tsx'
+import SiparisDetaySayfasi from './sayfalar/SiparisDetaySayfasi.tsx'
+import SiparislerSayfasi from './sayfalar/SiparislerSayfasi.tsx'
+import YeniSiparisSayfasi from './sayfalar/YeniSiparisSayfasi.tsx'
+
+// Rol ve yetki kuralları arka uçtaki @PreAuthorize kurallarıyla aynıdır.
+// Uygulamanın kökü: oturum bağlamı + sayfa yönlendirmeleri (router).
+// KorumaliAlan iç içe kullanılır: dıştaki giriş ister, içtekiler rol/yetki ister.
+export default function App() {
+  // OturumSaglayici: giriş yapan kullanıcı bilgisi bütün sayfalara buradan dağıtılır
+  return (
+    <OturumSaglayici>
+      <BrowserRouter>
+        <Routes>
+          {/* Giriş gerektirmeyen sayfalar */}
+          <Route path="giris" element={<GirisSayfasi />} />
+          <Route path="kayit" element={<KayitSayfasi />} />
+
+          {/* Bundan sonrası giriş ister; giriş yoksa /giris'e gönderilir */}
+          <Route element={<KorumaliAlan />}>
+            {/* Üst bar ve menülü ortak yerleşim; sayfalar içindeki Outlet'e çizilir */}
+            <Route element={<Yerlesim />}>
+              <Route index element={<AnaSayfa />} />
+              <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="SIPARIS_OLUSTURMA" />}>
+                {/* Müşteri ekleme ve listeleme */}
+                <Route path="musteri" element={<MusteriSayfasi />} />
+              </Route>
+              <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="SIPARIS_OLUSTURMA" />}>
+                {/* Yeni sipariş (siparişler/:id kuralından önce yazılır ki 'yeni' bir id sanılmasın) */}
+                <Route path="siparisler/yeni" element={<YeniSiparisSayfasi />} />
+              </Route>
+              <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki={SIPARIS_GOREN_YETKILER} />}>
+                {/* Sipariş listesi ve sipariş detayı */}
+                <Route path="siparisler" element={<SiparislerSayfasi />} />
+                <Route path="siparisler/:id" element={<SiparisDetaySayfasi />} />
+              </Route>
+              <Route element={<KorumaliAlan roller={['PATRON']} />}>
+                {/* Yalnız patronun ekranları */}
+                <Route path="katalog" element={<KatalogSayfasi />} />
+                <Route path="davet" element={<DavetKoduSayfasi />} />
+              </Route>
+              <Route element={<KorumaliAlan roller={['TERZI']} />}>
+                {/* Yalnız terzinin ekranı */}
+                <Route path="dukkan-ekle" element={<DukkanEkleSayfasi />} />
+              </Route>
+              {/* Bilinmeyen adresler ana sayfaya döner */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </OturumSaglayici>
+  )
+}
