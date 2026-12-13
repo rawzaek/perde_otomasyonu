@@ -15,6 +15,8 @@ import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.entity.SiparisKalemi;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.fiyat.FiyatSonucu;
+import com.java.perde.uyelik.dto.response.AdresResponse;
+import com.java.perde.uyelik.entity.Adres;
 import com.java.perde.uyelik.entity.Calisan;
 import org.springframework.stereotype.Component;
 
@@ -58,11 +60,13 @@ public class SiparisMapper {
             kalemCevaplari.add(kalemCevabi(kalem, olculer, maliyetGorunur));
         }
         Calisan olcuyuAlan = siparis.getOlcuyuAlan();
+        Adres adres = siparis.getAdres(); // LAZY: servis bu metodu transaction içinde çağırır
         return new SiparisResponse(
                 siparis.getId(),
                 siparis.getMusteri().getId(),
                 siparis.getMusteri().getAd() + " " + siparis.getMusteri().getSoyad(),
-                siparis.getAdres().getId(),
+                adres.getId(),
+                adresCevabi(adres),
                 siparis.getDurum(),
                 siparis.getTahminiUcret(),
                 olcuyuAlan == null ? null : olcuyuAlan.getId(),
@@ -70,6 +74,12 @@ public class SiparisMapper {
                 kalemCevaplari,
                 uyarilar
         );
+    }
+
+    // Adresi cevaba çevirir (müşteri cevabındaki AdresResponse ile aynı biçim)
+    private AdresResponse adresCevabi(Adres adres) {
+        return new AdresResponse(adres.getId(), adres.getBaslik(), adres.getIl(), adres.getIlce(),
+                adres.getMahalle(), adres.getAcikAdres());
     }
 
     private SiparisKalemiResponse kalemCevabi(SiparisKalemi kalem, List<Olcu> olculer, boolean maliyetGorunur) {
