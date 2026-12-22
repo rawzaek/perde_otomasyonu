@@ -38,6 +38,7 @@ import com.java.perde.siparis.fiyat.FiyatHesaplayiciSecici;
 import com.java.perde.siparis.fiyat.FiyatSonucu;
 import com.java.perde.siparis.fiyat.OlcuGirdisi;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.SiparisDurumuDegisti;
 import com.java.perde.siparis.repository.OlcuRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
@@ -48,11 +49,13 @@ import com.java.perde.uyelik.enums.Yetki;
 import com.java.perde.uyelik.service.CalisanService;
 import com.java.perde.uyelik.service.MusteriService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -73,6 +76,7 @@ public class SiparisServiceImpl implements SiparisService {
     private final SiparisKalemiRepository siparisKalemiRepository;
     private final OlcuRepository olcuRepository;
     private final SiparisMapper siparisMapper;
+    private final ApplicationEventPublisher olayYayinlayici; // Spring'in olay yayınlayıcısı; dinleyenleri Spring bulur
 
     // Diğer modüllerin servisleri
     private final MusteriService musteriService;
@@ -125,8 +129,7 @@ public class SiparisServiceImpl implements SiparisService {
     @Transactional
     public SiparisResponse olculeriKaydet(Long dukkanId, Long calisanId, boolean patron,
                                           Long siparisId, Long kalemId, OlcuKaydetRequest istek) {
-        Siparis siparis = siparisRepository.findByIdAndDukkanId(siparisId, dukkanId)
-                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
+        Siparis siparis = dukkaninSiparisiniGetir(dukkanId, siparisId);
         // Kural durum sınıfında (State): teslim edilmiş siparişin ölçüsü değişmez
         if (!siparis.olcuDegistirilebilir()) {
             throw new IsKuraliException("Bu durumdaki siparişin ölçüsü değiştirilemez: " + siparis.getDurum());
@@ -202,8 +205,7 @@ public class SiparisServiceImpl implements SiparisService {
     // Kalem eklenip silinecek siparişi getirir ve kuralları kontrol eder:
     // dükkanın siparişi olmalı (404), durum izin vermeli (State, 400), işi alan belliyse o ya da patron olmalı (403).
     private Siparis kalemDegisecekSiparis(Long dukkanId, Long calisanId, boolean patron, Long siparisId) {
-        Siparis siparis = siparisRepository.findByIdAndDukkanId(siparisId, dukkanId)
-                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
+        Siparis siparis = dukkaninSiparisiniGetir(dukkanId, siparisId);
         if (!siparis.kalemDegistirilebilir()) {
             throw new IsKuraliException("Bu durumdaki siparişe kalem eklenemez ve kalemi silinemez: " + siparis.getDurum());
         }
@@ -252,8 +254,7 @@ public class SiparisServiceImpl implements SiparisService {
     @Override
     @Transactional(readOnly = true)
     public SiparisResponse detay(Long dukkanId, boolean patron, Long siparisId) {
-        Siparis siparis = siparisRepository.findByIdAndDukkanId(siparisId, dukkanId)
-                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
+        Siparis siparis = dukkaninSiparisiniGetir(dukkanId, siparisId);
         if (!gorebilir(siparis, patron)) {
             throw new KayitBulunamadiException("Sipariş bulunamadı"); // Elemana teslim edilmiş sipariş yokmuş gibi
         }
@@ -270,10 +271,10 @@ public class SiparisServiceImpl implements SiparisService {
 
     @Override
     @Transactional
-    public SiparisDurumResponse durumIlerlet(Long dukkanId, boolean patron, Set<String> yetkiler, Long siparisId) {
+    public SiparisDurumResponse durumIlerlet(Long dukkanId, Long calisanId, boolean patron, Set<String> yetkiler,
+                                             Long siparisId) {
         // Başka dükkanın siparişi de "bulunamadı" sayılır: var olduğu bile belli edilmez
-        Siparis siparis = siparisRepository.findByIdAndDukkanId(siparisId, dukkanId)
-                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
+        Siparis siparis = dukkaninSiparisiniGetir(dukkanId, siparisId);
 
         // Hangi yetkinin gerektiğini şu anki durum söyler (State). Son durumda null: aşağıda durumuIlerlet 400 verir.
         Yetki gerekenYetki = siparis.ilerletmeYetkisi();
@@ -295,7 +296,23 @@ public class SiparisServiceImpl implements SiparisService {
         SiparisDurumKodu oncekiDurum = siparis.getDurum();
         siparis.durumuIlerlet(); // Kural durum sınıflarında; son durumdaysa burada 400 fırlar
         // save çağrılmaz: işlem içinde yüklenen kayıt değişince Hibernate işlem sonunda kendisi günceller
+
+        // Durum değişti duyurusu. Dinleyen @TransactionalEventListener kullanırsa kayıt kesinleşince çalışır;
+        // yukarıda hata fırlarsa buraya gelinmez, olay hiç yayınlanmaz.
+        olayYayinlayici.publishEvent(new SiparisDurumuDegisti(
+                siparisId, dukkanId, oncekiDurum, siparis.getDurum(), calisanId, Instant.now()));
+
         return siparisMapper.durumCevabi(siparis, oncekiDurum);
+    }
+
+    // ------------------------------------------------------------------ Modüller arası kullanım
+
+    // Bu sınıftaki metotlar da siparişi buradan okur; "bulunamadı" kuralı tek yerde durur.
+    @Override
+    @Transactional(readOnly = true) // Çağıranın açık işlemi varsa ona katılır, yenisini açmaz
+    public Siparis dukkaninSiparisiniGetir(Long dukkanId, Long siparisId) {
+        return siparisRepository.findByIdAndDukkanId(siparisId, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
     }
 
     // ------------------------------------------------------------------ Yardımcılar
