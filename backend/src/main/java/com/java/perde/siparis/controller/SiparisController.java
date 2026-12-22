@@ -125,10 +125,11 @@ public class SiparisController {
     public ResponseEntity<SiparisDurumResponse> durumIlerlet(@AuthenticationPrincipal Jwt token,
                                                               @PathVariable Long id) {
         Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        Long calisanId = Long.valueOf(token.getSubject()); // Durumu değiştiren kişi (olayda taşınır)
         boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
         List<String> tokenYetkileri = token.getClaimAsStringList("yetkiler"); // Patronda yok (null)
         Set<String> yetkiler = tokenYetkileri == null ? Set.of() : new HashSet<>(tokenYetkileri);
-        return ResponseEntity.ok(siparisService.durumIlerlet(dukkanId, patron, yetkiler, id));
+        return ResponseEntity.ok(siparisService.durumIlerlet(dukkanId, calisanId, patron, yetkiler, id));
     }
 
 }

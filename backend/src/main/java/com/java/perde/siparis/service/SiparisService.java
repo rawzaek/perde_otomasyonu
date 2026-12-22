@@ -6,6 +6,7 @@ import com.java.perde.siparis.dto.request.SiparisOlusturRequest;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
 import com.java.perde.siparis.dto.response.SiparisOzetResponse;
 import com.java.perde.siparis.dto.response.SiparisResponse;
+import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 
 import java.util.List;
@@ -39,6 +40,12 @@ public interface SiparisService {
 
     // Siparişi bir sonraki duruma geçirir. Sipariş bu dükkanın değilse ya da yoksa 404, son durumdaysa 400.
     // Eleman, şu anki durumun istediği yetkiye sahip olmalı (yoksa 403); yetkiler token'daki adlarıyla (ör. "OLCU_GIRME_DUZENLEME").
-    SiparisDurumResponse durumIlerlet(Long dukkanId, boolean patron, Set<String> yetkiler, Long siparisId);
+    // Başarılıysa SiparisDurumuDegisti olayı yayınlanır; calisanId olayda "değiştiren kişi" olarak taşınır.
+    SiparisDurumResponse durumIlerlet(Long dukkanId, Long calisanId, boolean patron, Set<String> yetkiler, Long siparisId);
+
+    // --- Modüller arası kullanım: başka modüllerin servisleri (ör. ödeme) çağırır, entity döner.
+    // Çağıran tarafın @Transactional işlemi içinde kullanılmalıdır (LAZY alanlar ancak orada okunur).
+    // Dükkanın siparişi; yoksa ya da başka dükkanınsa "bulunamadı" (404).
+    Siparis dukkaninSiparisiniGetir(Long dukkanId, Long siparisId);
 
 }
