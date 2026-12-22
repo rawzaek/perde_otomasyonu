@@ -3,17 +3,11 @@ package com.java.perde.siparis.service.impl;
 import com.java.perde.katalog.entity.DahiliFiyatKalemi;
 import com.java.perde.katalog.entity.KarKurali;
 import com.java.perde.katalog.entity.KatalogKalemi;
-import com.java.perde.katalog.entity.KornisModeli;
-import com.java.perde.katalog.entity.Kumas;
-import com.java.perde.katalog.entity.StorJaluziModeli;
 import com.java.perde.katalog.entity.UrunTuru;
 import com.java.perde.katalog.enums.KarBirimi;
 import com.java.perde.katalog.enums.StorTuru;
 import com.java.perde.katalog.service.DahiliFiyatKalemiService;
 import com.java.perde.katalog.service.KarKuraliService;
-import com.java.perde.katalog.service.KornisModeliService;
-import com.java.perde.katalog.service.KumasService;
-import com.java.perde.katalog.service.StorJaluziModeliService;
 import com.java.perde.katalog.service.UrunTuruService;
 import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.ortak.exception.KayitBulunamadiException;
@@ -25,16 +19,16 @@ import com.java.perde.siparis.dto.request.SiparisOlusturRequest;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
 import com.java.perde.siparis.dto.response.SiparisOzetResponse;
 import com.java.perde.siparis.dto.response.SiparisResponse;
-import com.java.perde.siparis.entity.KornisKalemi;
 import com.java.perde.siparis.entity.KumasliKalem;
 import com.java.perde.siparis.entity.MekanizmaliKalem;
 import com.java.perde.siparis.entity.Olcu;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.entity.SiparisKalemi;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
+import com.java.perde.siparis.fabrika.UrunFabrikasi;
+import com.java.perde.siparis.fabrika.UrunFabrikasiSecici;
 import com.java.perde.siparis.fiyat.FiyatGirdisi;
 import com.java.perde.siparis.fiyat.FiyatHesaplayici;
-import com.java.perde.siparis.fiyat.FiyatHesaplayiciSecici;
 import com.java.perde.siparis.fiyat.FiyatSonucu;
 import com.java.perde.siparis.fiyat.OlcuGirdisi;
 import com.java.perde.siparis.mapper.SiparisMapper;
@@ -77,6 +71,7 @@ public class SiparisServiceImpl implements SiparisService {
     private final OlcuRepository olcuRepository;
     private final SiparisMapper siparisMapper;
     private final ApplicationEventPublisher olayYayinlayici; // Spring'in olay yayınlayıcısı; dinleyenleri Spring bulur
+    private final UrunFabrikasiSecici fabrikaSecici; // Ürüne göre kalem + hesaplayıcı takımını veren fabrika (Abstract Factory)
 
     // Diğer modüllerin servisleri
     private final MusteriService musteriService;
@@ -84,14 +79,8 @@ public class SiparisServiceImpl implements SiparisService {
     private final UrunTuruService urunTuruService;
     private final KarKuraliService karKuraliService;
     private final DahiliFiyatKalemiService dahiliFiyatKalemiService;
-    private final KumasService kumasService;
-    private final StorJaluziModeliService storJaluziModeliService;
-    private final KornisModeliService kornisModeliService;
 
     private static final Locale TURKCE = Locale.forLanguageTag("tr");
-
-    // Spring bean'i değil, sade Java nesnesi. Alanına değer verildiği için Lombok onu constructor'a eklemez.
-    private final FiyatHesaplayiciSecici hesaplayiciSecici = new FiyatHesaplayiciSecici();
 
     // ------------------------------------------------------------------ Sipariş oluşturma (5. kart)
 
@@ -328,12 +317,13 @@ public class SiparisServiceImpl implements SiparisService {
                 // Birden fazla odaya tek ölçü listesi gelirse hangi ölçünün hangi odaya ait olduğu belli olmaz
                 throw new IsKuraliException("Birden fazla oda seçildiğinde ölçü girilmez; ölçüler her odanın kalemine ayrıca girilir");
             }
-            // Katalog kaydı ürün ailesine göre okunur ve kontrol edilir (her oda için aynı kayıt kullanılır)
-            KatalogKalemi katalogKalemi = katalogKalemiGetir(dukkanId, urunTuru, kalemIstegi);
+            // Ürüne uygun fabrika seçilir; katalog kaydını o okur ve kontrol eder (her oda için aynı kayıt kullanılır)
+            UrunFabrikasi fabrika = fabrikaSecici.sec(urunTuru.getAile(), kalemIstegi.storTuru());
+            KatalogKalemi katalogKalemi = fabrika.katalogKalemiGetir(dukkanId, urunTuru, kalemIstegi.katalogKalemiId());
 
             // Her oda için ayrı kalem (aynı ürün birden fazla odaya seçilebilir; karar, 12 Aralık)
             for (String odaAdi : kalemIstegi.odalar()) {
-                SiparisKalemi kalem = yeniKalem(urunTuru, katalogKalemi, kalemIstegi.storTuru());
+                SiparisKalemi kalem = fabrika.kalemOlustur(katalogKalemi, kalemIstegi.storTuru());
                 kalem.setSiparis(siparis);
                 kalem.setUrunTuru(urunTuru);
                 kalem.setOdaAdi(odaAdi.trim());
@@ -384,7 +374,7 @@ public class SiparisServiceImpl implements SiparisService {
                 karKurali.map(KarKurali::getBirim).orElse(KarBirimi.METRE),
                 karKurali.map(KarKurali::getTutar).orElse(BigDecimal.ZERO),
                 storTuru);
-        FiyatHesaplayici hesaplayici = hesaplayiciSecici.sec(urunTuru.getAile(), storTuru);
+        FiyatHesaplayici hesaplayici = fabrikaSecici.sec(urunTuru.getAile(), storTuru).hesaplayiciOlustur();
         FiyatSonucu sonuc = hesaplayici.hesapla(girdi);
 
         siparisMapper.fiyatlariYaz(kalem, sonuc);
@@ -431,60 +421,6 @@ public class SiparisServiceImpl implements SiparisService {
             uyarilar.addAll(patronUyarilari);
         }
         return uyarilar;
-    }
-
-    // Ürün ailesine göre katalog kaydını getirir: kumaş, stor/jaluzi modeli ya da korniş modeli.
-    // Kayıt yoksa ya da başka dükkanınsa 404; aileyle uyuşmayan seçimlerde 400.
-    private KatalogKalemi katalogKalemiGetir(Long dukkanId, UrunTuru urunTuru, SiparisKalemiIstegi kalemIstegi) {
-        switch (urunTuru.getAile()) {
-            case KUMASLI:
-                storTuruBosOlmali(kalemIstegi);
-                return kumasService.dukkaninKumasiniGetir(dukkanId, kalemIstegi.katalogKalemiId());
-            case MEKANIZMALI: {
-                StorJaluziModeli model = storJaluziModeliService
-                        .dukkaninStorJaluziModeliniGetir(dukkanId, kalemIstegi.katalogKalemiId());
-                if (!model.getUrunTuru().getId().equals(urunTuru.getId())) {
-                    throw new IsKuraliException("Seçilen model bu ürün türüne ait değil");
-                }
-                return model;
-            }
-            case METRELIK:
-                storTuruBosOlmali(kalemIstegi);
-                return kornisModeliService.dukkaninKornisModeliniGetir(dukkanId, kalemIstegi.katalogKalemiId());
-            default:
-                throw new IsKuraliException("Bu ürün ailesi için sipariş henüz alınamıyor: " + urunTuru.getAile());
-        }
-    }
-
-    // Ailesine göre doğru kalem alt sınıfını yeni oluşturur ve katalog kaydını bağlar (her oda için ayrı nesne).
-    private SiparisKalemi yeniKalem(UrunTuru urunTuru, KatalogKalemi katalogKalemi, StorTuru storTuru) {
-        switch (urunTuru.getAile()) {
-            case KUMASLI: {
-                KumasliKalem kalem = new KumasliKalem();
-                kalem.setKumas((Kumas) katalogKalemi);
-                return kalem;
-            }
-            case MEKANIZMALI: {
-                MekanizmaliKalem kalem = new MekanizmaliKalem();
-                kalem.setModel((StorJaluziModeli) katalogKalemi);
-                kalem.setStorTuru(storTuru); // Boşsa jaluzi sayılır
-                return kalem;
-            }
-            case METRELIK: {
-                KornisKalemi kalem = new KornisKalemi();
-                kalem.setKornisModeli((KornisModeli) katalogKalemi);
-                return kalem;
-            }
-            default:
-                throw new IsKuraliException("Bu ürün ailesi için sipariş henüz alınamıyor: " + urunTuru.getAile());
-        }
-    }
-
-    // Stor türü sadece stor kaleminde anlamlı; başka kalemde girilirse yanlışlık olduğu söylenir
-    private static void storTuruBosOlmali(SiparisKalemiIstegi kalemIstegi) {
-        if (kalemIstegi.storTuru() != null) {
-            throw new IsKuraliException("Stor türü sadece stor kaleminde girilir");
-        }
     }
 
     // Aynı uyarı birden fazla kalemde geçerse bir kez yazılır
