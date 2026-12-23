@@ -1,9 +1,11 @@
 package com.java.perde.uyelik.service;
 
+import com.java.perde.uyelik.dto.request.AdresRequest;
+import com.java.perde.uyelik.dto.request.MusteriGuncelleRequest;
 import com.java.perde.uyelik.dto.request.MusteriKaydiRequest;
 import com.java.perde.uyelik.dto.response.MusteriResponse;
-import com.java.perde.uyelik.entity.Musteri;
 import com.java.perde.uyelik.entity.Adres;
+import com.java.perde.uyelik.entity.Musteri;
 
 import java.util.List;
 
@@ -19,6 +21,12 @@ public interface MusteriService {
 
     // Tek müşteri, adresleriyle. Başka dükkanınsa ya da yoksa 404.
     MusteriResponse detay(Long dukkanId, Long musteriId);
+
+    // Müşterinin bilgilerini günceller (adresler değişmez). Başka dükkanınsa ya da yoksa 404.
+    MusteriResponse guncelle(Long dukkanId, Long musteriId, MusteriGuncelleRequest istek);
+
+    // Müşteriye yeni adres ekler, güncel müşteriyi döner. Başka dükkanınsa ya da yoksa 404.
+    MusteriResponse adresEkle(Long dukkanId, Long musteriId, AdresRequest istek);
 
     // --- Modüller arası kullanım: başka modüllerin servisleri (ör. sipariş) çağırır, entity döner.
     // Çağıran tarafın @Transactional işlemi içinde kullanılmalıdır (LAZY alanlar ancak orada okunur).

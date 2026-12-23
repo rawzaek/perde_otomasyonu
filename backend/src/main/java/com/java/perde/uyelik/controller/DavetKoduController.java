@@ -10,10 +10,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /** Davet kodu uç noktaları. Dükkan bilgisi istekten değil, giriş yapanın token'ından alınır. */
 @RestController
@@ -33,6 +38,22 @@ public class DavetKoduController {
         Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
         DavetKoduResponse cevap = davetKoduService.olustur(dukkanId, istek);
         return ResponseEntity.status(HttpStatus.CREATED).body(cevap);
+    }
+
+    // GET /api/davet -> dükkanın bütün davet kodları ve durumları, en yeni üstte. Sadece patron.
+    @PreAuthorize("hasRole('PATRON')")
+    @GetMapping
+    public ResponseEntity<List<DavetKoduResponse>> listele(@AuthenticationPrincipal Jwt token) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        return ResponseEntity.ok(davetKoduService.listele(dukkanId));
+    }
+
+    // PUT /api/davet/{id}/iptal -> kullanılmamış kodu iptal eder. Gövde (body) yok.
+    @PreAuthorize("hasRole('PATRON')")
+    @PutMapping("/{id}/iptal")
+    public ResponseEntity<DavetKoduResponse> iptalEt(@AuthenticationPrincipal Jwt token, @PathVariable Long id) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        return ResponseEntity.ok(davetKoduService.iptalEt(dukkanId, id));
     }
 
 }
