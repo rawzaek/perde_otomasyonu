@@ -36,20 +36,21 @@ export class ApiHatasi extends Error {
 export const OTURUM_DUSTU = 'perde:oturum-dustu'
 
 // Ortak istek fonksiyonu: başlıkları ekler, isteği atar, hatayı ApiHatasi'na çevirir
-async function istek<T>(yontem: string, yol: string, govde?: unknown): Promise<T> {
+async function gonder(yontem: string, yol: string, govde?: unknown): Promise<Response> {
   const basliklar: Record<string, string> = { Accept: 'application/json' }
   // Giriş yapılmışsa token her isteğe eklenir
   const token = tokenOku()
   if (token) basliklar.Authorization = `Bearer ${token}`
-  // Gövde varsa JSON olarak gönderilir
-  if (govde !== undefined) basliklar['Content-Type'] = 'application/json'
+  // Dosya taşıyan gövde (FormData) olduğu gibi gider, başlığını tarayıcı yazar; diğerleri JSON olarak gönderilir
+  const dosyali = govde instanceof FormData
+  if (govde !== undefined && !dosyali) basliklar['Content-Type'] = 'application/json'
 
   let yanit: Response
   try {
     yanit = await fetch(`/api${yol}`, {
       method: yontem,
       headers: basliklar,
-      body: govde === undefined ? undefined : JSON.stringify(govde),
+      body: govde === undefined ? undefined : dosyali ? govde : JSON.stringify(govde),
     })
   } catch {
     // fetch'in kendisi hata verirse arka uç kapalı ya da ağ yoktur
@@ -69,6 +70,12 @@ async function istek<T>(yontem: string, yol: string, govde?: unknown): Promise<T
       detay?.alanHatalari ?? {},
     )
   }
+  return yanit
+}
+
+// Cevabı JSON olan istekler (dosya indirme dışında hepsi)
+async function istek<T>(yontem: string, yol: string, govde?: unknown): Promise<T> {
+  const yanit = await gonder(yontem, yol, govde)
   // 204: başarılı ama gövde yok
   if (yanit.status === 204) return undefined as T
   return (await yanit.json()) as T
@@ -86,6 +93,8 @@ export const apiGet = <T>(yol: string) => istek<T>('GET', yol)
 export const apiPost = <T>(yol: string, govde: unknown) => istek<T>('POST', yol, govde)
 export const apiPut = <T>(yol: string, govde?: unknown) => istek<T>('PUT', yol, govde)
 export const apiDelete = <T>(yol: string) => istek<T>('DELETE', yol)
+// Dosya indirir (ör. kumaş fotoğrafı)
+export const apiDosya = async (yol: string) => (await gonder('GET', yol)).blob()
 
 /** Hata nesnesinden ekranda gösterilecek mesajı çıkarır. */
 export const hataMesaji = (e: unknown, yedek = 'Bir hata oluştu.') =>

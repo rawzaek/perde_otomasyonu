@@ -28,7 +28,7 @@ public class StorJaluziModeliMapper {
         model.setUrunTuru(urunTuru);
     }
 
-    public StorJaluziModeliResponse cevabaCevir(StorJaluziModeli model) {
+    public StorJaluziModeliResponse cevabaCevir(StorJaluziModeli model, boolean gorselVar) {
         return new StorJaluziModeliResponse(
                 model.getId(),
                 model.getKod(),
@@ -37,7 +37,8 @@ public class StorJaluziModeliMapper {
                 model.getTedarikci().getId(),
                 model.getTedarikci().getAd(),
                 model.getUrunTuru().getId(),
-                model.getUrunTuru().getAd()
+                model.getUrunTuru().getAd(),
+                gorselVar
         );
     }
 

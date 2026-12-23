@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { kayitliTema, TEMALAR, temaUygula, type TemaKodu } from './temalar.ts'
+import Simge from '../bilesenler/Simge.tsx'
+import { kayitliTema, temaBilgisi, TEMALAR, temaUygula, type TemaKodu } from './temalar.ts'
 
-/** Üst bardaki "Tema" düğmesi; açılınca renk örnekleriyle temalar listelenir. */
+/** Sayfanın sağ üstündeki "Tema" düğmesi; açılınca renk örnekleriyle temalar listelenir. */
 export default function TemaSecici() {
   // Şu an seçili tema (ilk değer tarayıcıda saklanan tema)
   const [secili, setSecili] = useState<TemaKodu>(kayitliTema)
@@ -11,8 +12,8 @@ export default function TemaSecici() {
   // Dışarı tıklanınca ya da Esc'ye basılınca liste kapanır.
   useEffect(() => {
     // Esc tuşu ya da kutunun dışına tıklama gelirse kutuyu kapat
-    const kapat = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !kutu.current?.contains(e.target as Node)) {
+    const kapat = (olay: Event) => {
+      if (olay instanceof KeyboardEvent ? olay.key === 'Escape' : !kutu.current?.contains(olay.target as Node)) {
         kutu.current?.removeAttribute('open')
       }
     }
@@ -34,24 +35,23 @@ export default function TemaSecici() {
   return (
     // details/summary: tıklayınca açılıp kapanan hazır HTML kutusu
     <details className="tema-secici" ref={kutu}>
-      <summary>Tema</summary>
-      <div className="tema-listesi" role="radiogroup" aria-label="Renk teması">
-        {TEMALAR.map((t) => (
+      <summary>
+        <span className="tema-ornek" style={{ background: temaBilgisi(secili).renk }} />
+        Tema
+      </summary>
+      <div className="tema-listesi" role="group" aria-label="Renk teması">
+        {TEMALAR.map((tema) => (
           <button
-            key={t.kod}
+            key={tema.kod}
             type="button"
-            role="radio"
-            aria-checked={secili === t.kod}
+            aria-pressed={secili === tema.kod}
             className="tema-secenegi"
-            onClick={() => sec(t.kod)}
+            onClick={() => sec(tema.kod)}
           >
-            {/* Temanın üç renginden küçük bir örnek */}
-            <span className="tema-ornek" aria-hidden="true">
-              {t.onizleme.map((renk) => (
-                <span key={renk} style={{ background: renk }} />
-              ))}
-            </span>
-            {t.ad}
+            {/* Temanın ana renginden küçük bir örnek */}
+            <span className="tema-ornek" style={{ background: tema.renk }} />
+            {tema.ad}
+            {secili === tema.kod && <Simge ad="onay" />}
           </button>
         ))}
       </div>

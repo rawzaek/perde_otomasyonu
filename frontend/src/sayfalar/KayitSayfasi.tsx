@@ -3,6 +3,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ApiHatasi, hataMesaji } from '../api/istemci.ts'
 import { davetleKatil, dukkanOlustur, terziKayit, type KisiBilgileri } from '../api/uyelik.ts'
 import Alan from '../bilesenler/Alan.tsx'
+import HataKutusu from '../bilesenler/HataKutusu.tsx'
+import KumasDuvari from '../bilesenler/KumasDuvari.tsx'
 import { useOturum } from '../oturum/baglam.ts'
 
 // Kayıt türü: davet koduyla eleman, yeni dükkan açan patron ya da terzi
@@ -66,13 +68,13 @@ export default function KayitSayfasi() {
   }
 
   return (
-    <div className="kart-sayfa">
-      <form className="kart" onSubmit={gonder}>
+    <KumasDuvari>
+      <form className="form" onSubmit={gonder}>
         <h1>Kaydol</h1>
         <fieldset className="secenekler">
           <legend>Nasıl katılıyorsunuz?</legend>
           {SECENEKLER.map((s) => (
-            <label key={s.deger} className={secenek === s.deger ? 'secenek secili' : 'secenek'}>
+            <label key={s.deger} className="secenek">
               <input
                 type="radio"
                 name="secenek"
@@ -80,8 +82,10 @@ export default function KayitSayfasi() {
                 checked={secenek === s.deger}
                 onChange={() => setSecenek(s.deger)}
               />
-              <strong>{s.ad}</strong>
-              <small>{s.aciklama}</small>
+              <span className="secenek-kutusu">
+                <strong>{s.ad}</strong>
+                {s.aciklama}
+              </span>
             </label>
           ))}
         </fieldset>
@@ -89,7 +93,7 @@ export default function KayitSayfasi() {
         {/* Seçilen türe göre ek alan: davet kodu ya da dükkan adı */}
         {secenek === 'katil' && (
           <Alan etiket="Davet kodu" name="kod" autoCapitalize="characters" maxLength={20}
-            placeholder="ör. K7MPX2QA" className="kod" required hata={alanHatalari.kod} />
+            placeholder="ör. K7MPX2QA" className="kod-girdisi" required hata={alanHatalari.kod} />
         )}
         {secenek === 'dukkan' && (
           <Alan etiket="Dükkan adı" name="dukkanAd" maxLength={100} required hata={alanHatalari.dukkanAd} />
@@ -108,14 +112,14 @@ export default function KayitSayfasi() {
         <Alan etiket="Şifre (8–72 karakter)" name="sifre" type="password" autoComplete="new-password"
           minLength={8} maxLength={72} required hata={alanHatalari.sifre} />
 
-        {hata && <p className="hata">{hata}</p>}
-        <button type="submit" disabled={gonderiliyor}>
+        <HataKutusu mesaj={hata} />
+        <button type="submit" className="dugme ana" disabled={gonderiliyor}>
           {gonderiliyor ? 'Kaydediliyor…' : 'Kaydol'}
         </button>
-        <p className="alt-not">
+        <p className="soluk">
           Hesabınız var mı? <Link to="/giris">Giriş yapın</Link>
         </p>
       </form>
-    </div>
+    </KumasDuvari>
   )
 }

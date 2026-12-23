@@ -9,6 +9,7 @@ public record KumasResponse(
         String ad,
         BigDecimal fiyat,
         Long tedarikciId,
-        String tedarikciAd
+        String tedarikciAd,
+        boolean gorselVar // Fotoğrafı yüklenmiş mi
 ) {
 }

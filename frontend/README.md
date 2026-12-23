@@ -29,10 +29,11 @@ kullanıldığı için gerekmez.
 |---|---|---|
 | Giriş | herkes | `POST /api/giris` |
 | Kayıt: dükkan aç / davet koduyla katıl / terzi | herkes | `POST /api/kayit/dukkan`, `/katil`, `/terzi` (ardından otomatik giriş) |
-| Ana sayfa (aktif siparişlerin durum sayıları) | giriş yapan | `GET /api/ben`, `GET /api/siparisler` |
-| Siparişler (durum sekmeleri, müşteri araması) | patron, `SIPARIS_GORUNTULEME` ya da `OLCU_GIRME_DUZENLEME` yetkili eleman | `GET /api/siparisler?durum=&musteri=` |
+| Ana sayfa (sipariş kartelası, aşamalar, en uzun bekleyenler, son açılanlar) | giriş yapan | `GET /api/ben`, `GET /api/siparisler` |
+| Siparişler (renkli durum süzgeçleri, müşteri ve sipariş no araması) | patron, `SIPARIS_GORUNTULEME` ya da `OLCU_GIRME_DUZENLEME` yetkili eleman | `GET /api/siparisler?durum=&musteri=` |
 | Yeni sipariş (müşteri + adres + kalemler, isteğe bağlı tahmini ölçü) | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `GET /api/musteri`, `GET /api/katalog/secim`, `POST /api/siparisler` |
 | Sipariş detayı (evde ölçü, kalem ekle/sil, durum ilerlet) | siparişleri gören | `GET /api/siparisler/{id}`, `PUT .../kalemler/{kalemId}/olculer`, `POST`/`DELETE .../kalemler`, `PUT .../durum/ilerlet` |
+| Kumaş, stor/jaluzi ve korniş fotoğrafı (katalogda ekleme/silme, sipariş formunda görme) | ekleme ve silme patron; görme ayrıca `SIPARIS_OLUSTURMA` ya da `OLCU_GIRME_DUZENLEME` yetkili eleman | `PUT`/`DELETE`/`GET /api/katalog/{kumaslar\|stor-jaluzi-modelleri\|kornis-modelleri}/{id}/gorsel` |
 | Katalog (8 sekme) | patron | `/api/katalog/tedarikciler`, `urun-turleri`, `kumaslar`, `kornis-modelleri`, `stor-jaluzi-modelleri`, `kornis-tipleri`, `dahili-fiyatlar`, `kar-kurallari/{urunTuruId}` |
 | Davet kodu | patron | `POST /api/davet` |
 | Müşteriler (çok adresli kayıt + liste/arama, "Sipariş aç") | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `POST /api/musteri`, `GET /api/musteri?ad=` |
@@ -54,6 +55,8 @@ Menü ve sayfa erişimi backend'deki `@PreAuthorize` kurallarıyla aynıdır; as
 - **Fiyat:** alış, işçilik ve kâr yalnız patrona gelir ve yalnız ona gösterilir. Kumaşlı kalemin fiyatı için
   dahili fiyatlarda adı tam "Dikiş" olan bir satır gerekir; kâr kuralı yoksa fiyat maliyetten hesaplanır
   (patron uyarı görür). Stor/jaluzi aynı ürün ailesinde: "Mekanizma" seçimi Jaluzi ise stor türü gönderilmez.
+- **Kumaş örnekleri:** sipariş listesi ucu kumaş adlarını göndermediği için adlar her siparişin ayrıntısından
+  okunur (`useSiparisKumaslari`: en çok 40 sipariş, aynı anda 4 istek, okunan tekrar istenmez).
 - **Kayıt token döndürmez**, bu yüzden kayıttan hemen sonra aynı e-posta/şifreyle giriş yapılır.
 - **Hata biçimi** `{ zaman, durum, mesaj, alanHatalari }`. Alan hataları ilgili kutunun altında,
   müşteri adreslerinde `adresler[0].il` gibi adlarla gösterilir. 401 gelince oturum kapanır.
@@ -75,7 +78,10 @@ Bu uçlar backend'e eklendikçe `src/api/` altındaki dosyalara bir satır, `src
 ```
 src/api/          istemci.ts (fetch + token + hata), uyelik.ts, katalog.ts, siparis.ts — DTO tipleri ve uç çağrıları
 src/oturum/       JWT çözme, oturum bağlamı
-src/bilesenler/   Yerlesim (üst bar + menü), KorumaliAlan (rol/yetki), KayitYoneticisi (liste + form),
-                  SiparisFormlari + siparisTaslak (kalem ve ölçü formları)
+src/bilesenler/   Yerlesim (menü sütunu + içerik), KorumaliAlan (rol/yetki), KayitYoneticisi (liste + form),
+                  SiparisFormlari + siparisTaslak (kalem ve ölçü formları),
+                  KumasOrnegi + kumasGorunumu (kumaş örneği, kumaşın adından çizilir),
+                  SiparisDurumu (durum etiketi, adım çizgisi, bekleme süresi)
+src/tema/         renk temaları ve tema seçici (renkler index.css'te)
 src/sayfalar/     ekranlar
 ```

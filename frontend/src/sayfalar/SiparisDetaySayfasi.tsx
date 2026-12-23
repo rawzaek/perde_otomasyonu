@@ -6,6 +6,11 @@ import {
   DURUMLAR, durumBilgisi, durumIlerlet, kalemDegisebilir, kalemEkle, kalemSil, olculeriKaydet, siparisGetir,
   type SiparisKalemiResponse, type SiparisResponse,
 } from '../api/siparis.ts'
+import HataKutusu from '../bilesenler/HataKutusu.tsx'
+import KumasOrnegi from '../bilesenler/KumasOrnegi.tsx'
+import { ornekAdi } from '../bilesenler/kumasGorunumu.ts'
+import Simge from '../bilesenler/Simge.tsx'
+import { DurumRozeti } from '../bilesenler/SiparisDurumu.tsx'
 import { KalemFormu, OlcuSatirlari } from '../bilesenler/SiparisFormlari.tsx'
 import {
   BOS_KALEM, BOS_OLCU, kalemIstegi, olcuIstegi, type KalemTaslagi, type OlcuTaslagi,
@@ -16,16 +21,20 @@ import { useOturum } from '../oturum/baglam.ts'
 const STOR_ADI = { NORMAL: 'normal stor', ZEBRA: 'zebra stor' } as const
 // Sayıyı Türkçe ondalıkla (virgülle) yazar; boşsa boş metin
 const sayiYaz = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
-const cm = (n: number | null) => (n == null ? '' : `${sayiYaz(n)}`)
 
-// Kumaş metresi ve (yalnız patrona gelen) alış, işçilik, kâr; boş olanlar yazılmaz.
-const maliyetSatiri = (k: SiparisKalemiResponse) =>
-  [
-    k.kumasMetresi != null && `Kumaş: ${sayiYaz(k.kumasMetresi)} m`,
-    k.alisFiyati != null && `Alış ${tl(k.alisFiyati)}`,
-    k.iscilikUcreti != null && `İşçilik ${tl(k.iscilikUcreti)}`,
-    k.karTutari != null && `Kâr ${tl(k.karTutari)}`,
-  ].filter(Boolean).join(' · ')
+// Siparişin alış, işçilik ve kâr toplamları
+type Maliyet = { alis: number; iscilik: number; kar: number }
+
+// Fiyatı hesaplanmış kalemlerin maliyetlerini toplar; hiçbiri hesaplanmadıysa null
+function maliyetToplami(kalemler: SiparisKalemiResponse[]): Maliyet | null {
+  const hesaplananlar = kalemler.filter((k) => k.satisFiyati != null)
+  if (hesaplananlar.length === 0) return null
+  return {
+    alis: hesaplananlar.reduce((toplam, k) => toplam + (k.alisFiyati ?? 0), 0),
+    iscilik: hesaplananlar.reduce((toplam, k) => toplam + (k.iscilikUcreti ?? 0), 0),
+    kar: hesaplananlar.reduce((toplam, k) => toplam + (k.karTutari ?? 0), 0),
+  }
+}
 
 /**
  * Siparişin ayrıntısı (GET /api/siparisler/{id}): kalemler ve ölçüleri.
@@ -64,12 +73,12 @@ export default function SiparisDetaySayfasi() {
   if (hata && !siparis) {
     return (
       <section>
-        <p className="geri"><Link to="/siparisler">← Siparişler</Link></p>
-        <p className="hata">{hata}</p>
+        <GeriBaglantisi />
+        <HataKutusu mesaj={hata} />
       </section>
     )
   }
-  if (!siparis) return <p className="bilgi">Yükleniyor…</p>
+  if (!siparis) return <p className="soluk">Yükleniyor…</p>
 
   const adres = siparis.adres
   const durum = durumBilgisi(siparis.durum)
@@ -115,140 +124,186 @@ export default function SiparisDetaySayfasi() {
     ? siparis.uyarilar
     : ((konum.state as { uyarilar?: string[] } | null)?.uyarilar ?? [])
 
-  return (
-    <section className="siparis-detay">
-      <p className="geri"><Link to="/siparisler">← Siparişler</Link></p>
-      <div className="baslik-satiri">
-        {/* Başlık: müşteri adı ve durum rozeti; altında sipariş no, adres ve ölçüyü alan */}
-        <h1>{siparis.musteriAdSoyad}</h1>
-        <span className={`rozet durum-${siparis.durum.toLowerCase()}`}>{durum.ad}</span>
-      </div>
-      <p className="bilgi">
-        Sipariş no {siparis.id}
-        {adres && ` · ${adres.baslik ? `${adres.baslik}: ` : ''}${adres.acikAdres}, ${adres.mahalle ? `${adres.mahalle}, ` : ''}${adres.ilce}/${adres.il}`}
-        {siparis.olcuyuAlanAdSoyad && ` · Ölçüyü alan: ${siparis.olcuyuAlanAdSoyad}`}
-      </p>
+  // Patrona gelen maliyetlerin toplamı; elemana bu alanlar boş (null) gelir
+  const maliyet = patron ? maliyetToplami(siparis.kalemler) : null
+  const sira = DURUMLAR.findIndex((d) => d.kod === siparis.durum)
 
-      {/* Durum çizgisi: geçilen adımlar soluk, şu anki adım koyu */}
-      <ol className="durum-cizgisi" aria-label="Sipariş durumu">
-        {DURUMLAR.map((d, i) => {
-          const sira = DURUMLAR.findIndex((x) => x.kod === siparis.durum)
-          return (
-            <li key={d.kod} className={i < sira ? 'gecti' : i === sira ? 'simdi' : ''}
-              aria-current={i === sira ? 'step' : undefined}>
-              {d.ad}
-            </li>
-          )
-        })}
+  return (
+    <section>
+      <GeriBaglantisi />
+      {/* Başlık: müşteri adı ve durum etiketi; altında sipariş no, adres ve ölçüyü alan */}
+      <div className="sayfa-basligi">
+        <div>
+          <h1>{siparis.musteriAdSoyad}</h1>
+          <p>
+            Sipariş no {siparis.id}.
+            {adres && ` ${adres.baslik ? `${adres.baslik}: ` : ''}${adres.acikAdres}, ${adres.mahalle ? `${adres.mahalle}, ` : ''}${adres.ilce}/${adres.il}.`}
+            {siparis.olcuyuAlanAdSoyad && ` Ölçüyü alan: ${siparis.olcuyuAlanAdSoyad}.`}
+          </p>
+        </div>
+        <DurumRozeti durum={siparis.durum} />
+      </div>
+
+      {/* Durum adımları: geçilenler tema renginde, şu anki adım kendi durum renginde */}
+      <ol className="durum-adimlari" aria-label="Sipariş durumu">
+        {DURUMLAR.map((d, i) => (
+          <li key={d.kod} aria-current={i === sira ? 'step' : undefined}
+            className={i < sira ? 'gecti' : i === sira ? `simdi durum-${d.kod.toLowerCase()}` : undefined}>
+            {d.ad}
+          </li>
+        ))}
       </ol>
 
-      {/* Tahmini ücret (fiyatı hesaplanmış kalemlerin toplamı) */}
-      <div className="tutar-karti">
-        <span className="bilgi">Tahmini ücret</span>
-        <strong>{siparis.tahminiUcret == null ? 'Ölçü girilince hesaplanır' : tl(siparis.tahminiUcret)}</strong>
-      </div>
-
       {/* Bildirimler: başarı, hata ve uyarılar */}
-      {mesaj && <p className="basari">{mesaj}</p>}
-      {hata && <p className="hata">{hata}</p>}
-      {uyarilar.map((u) => <p key={u} className="uyari">{u}</p>)}
+      {mesaj && <p className="bildirim basari" role="status">{mesaj}</p>}
+      <HataKutusu mesaj={hata} />
+      {uyarilar.map((u) => <p key={u} className="bildirim uyari">{u}</p>)}
       {isiBaskasiAldi && (
-        <p className="uyari">Bu siparişin ölçüsünü {siparis.olcuyuAlanAdSoyad} aldı; değişiklikleri o ya da patron yapabilir.</p>
-      )}
-
-      {/* Durumu ilerletme düğmesi; yazısı şu anki duruma göre değişir */}
-      {ilerletebilir && (
-        <p className="dugmeler">
-          <button type="button" disabled={ilerletiliyor} onClick={ilerlet}>
-            {ilerletiliyor ? 'Kaydediliyor…' : durum.ilerlet}
-          </button>
+        <p className="bildirim uyari">
+          Bu siparişin ölçüsünü {siparis.olcuyuAlanAdSoyad} aldı; değişiklikleri o ya da patron yapabilir.
         </p>
       )}
 
-      <h2>Kalemler</h2>
-      <ul className="kalemler">
-        {siparis.kalemler.map((k) => (
-          <li key={k.id} className="kart kalem-karti">
-            <div className="baslik-satiri">
+      <div className="ozetli-duzen">
+        <div>
+          <h2>{siparis.kalemler.length} kalem</h2>
+          {siparis.kalemler.map((k) => (
+            <article key={k.id} className="siparis-kalemi">
+              <KumasOrnegi ad={ornekAdi(k.katalogKalemiAd, k.urunTuruAd)} />
               <div>
-                <strong>{k.odaAdi}</strong>
-                <small className="bilgi">
-                  {' '}· {k.urunTuruAd}{k.storTuru && ` (${STOR_ADI[k.storTuru]})`} · {k.katalogKalemiAd}
-                </small>
+                <div className="kalem-basligi">
+                  <h3>{k.odaAdi}</h3>
+                  <strong>{k.satisFiyati == null ? 'Fiyat yok' : tl(k.satisFiyati)}</strong>
+                </div>
+                <p className="soluk">
+                  {k.urunTuruAd}{k.storTuru && ` (${STOR_ADI[k.storTuru]})`}, {k.katalogKalemiAd}
+                  {k.kumasMetresi != null && `, ${sayiYaz(k.kumasMetresi)} m kumaş`}
+                </p>
+
+                {/* Ölçü formu açıksa form, değilse ölçü tablosu ve kalemin düğmeleri */}
+                {olcuKalemi === k.id ? (
+                  <OlcuFormu kalem={k}
+                    vazgec={() => setOlcuKalemi(null)}
+                    kaydet={async (olculer) => {
+                      const guncel = await olculeriKaydet(siparisId, k.id, olculer.map((o) => olcuIstegi(o, k.aile)))
+                      setSiparis(guncel)
+                      setOlcuKalemi(null)
+                      setMesaj(`${k.odaAdi} ölçüleri kaydedildi.`)
+                    }} />
+                ) : (
+                  <>
+                    <OlcuTablosu kalem={k} />
+                    {(olcuGirebilir || kalemDegistirebilir) && (
+                      <div className="dugmeler">
+                        {olcuGirebilir && (
+                          <button type="button" className="dugme kucuk"
+                            onClick={() => { setOlcuKalemi(k.id); setMesaj(null) }}>
+                            <Simge ad="cetvel" />
+                            {k.olculer.some((o) => o.kesinOlcu) ? 'Ölçüyü düzenle' : 'Evde ölçü gir'}
+                          </button>
+                        )}
+                        {kalemDegistirebilir && siparis.kalemler.length > 1 && (
+                          <button type="button" className="dugme kucuk tehlike" onClick={() => sil(k)}>
+                            <Simge ad="cop" />
+                            Kalemi sil
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
-              <strong>{k.satisFiyati == null ? '—' : tl(k.satisFiyati)}</strong>
-            </div>
+            </article>
+          ))}
 
-            {/* Kalemin ölçüleri tablo olarak; sütunlar ürün ailesine göre değişir */}
-            {k.olculer.length === 0 ? (
-              <small className="bilgi">Ölçü girilmedi.</small>
-            ) : (
-              <table className="olcu-tablosu">
-                <thead>
-                  <tr>
-                    <th>Cam</th><th>En</th>{k.aile !== 'METRELIK' && <th>Boy</th>}
-                    {k.aile === 'KUMASLI' && <th>Pile</th>}<th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {k.olculer.map((o) => (
-                    <tr key={o.id}>
-                      <td>{o.camAciklamasi ?? '—'}</td>
-                      <td>{cm(o.en)}</td>
-                      {k.aile !== 'METRELIK' && <td>{cm(o.boy)}</td>}
-                      {k.aile === 'KUMASLI' && <td>{sayiYaz(o.pileOrani)}</td>}
-                      <td><span className={o.kesinOlcu ? 'rozet durum-gecerli' : 'rozet'}>{o.kesinOlcu ? 'Kesin' : 'Tahmini'}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-
-            {/* Kumaş metresi ve (yalnız patrona) maliyet ayrıntısı */}
-            {maliyetSatiri(k) && <small className="bilgi">{maliyetSatiri(k)}</small>}
-
-            {/* Ölçü formu açıksa form, değilse kalemin düğmeleri */}
-            {olcuKalemi === k.id ? (
-              <OlcuFormu kalem={k}
-                vazgec={() => setOlcuKalemi(null)}
-                kaydet={async (olculer) => {
-                  const s = await olculeriKaydet(siparisId, k.id, olculer.map((o) => olcuIstegi(o, k.aile)))
-                  setSiparis(s)
-                  setOlcuKalemi(null)
-                  setMesaj(`${k.odaAdi} ölçüleri kaydedildi.`)
+          {/* Siparişe yeni kalem ekleme (yalnız Talep alındı / Ölçü bekliyor durumunda) */}
+          {kalemDegistirebilir && (
+            kalemEkleniyor ? (
+              <KalemEkleFormu vazgec={() => setKalemEkleniyor(false)}
+                ekle={async (istekler) => {
+                  setSiparis(await kalemEkle(siparisId, istekler))
+                  setKalemEkleniyor(false)
+                  setMesaj('Kalem eklendi.')
                 }} />
             ) : (
-              (olcuGirebilir || kalemDegistirebilir) && (
-                <div className="dugmeler">
-                  {olcuGirebilir && (
-                    <button type="button" className="ikincil" onClick={() => { setOlcuKalemi(k.id); setMesaj(null) }}>
-                      {k.olculer.some((o) => o.kesinOlcu) ? 'Ölçüyü düzenle' : 'Evde ölçü gir'}
-                    </button>
-                  )}
-                  {kalemDegistirebilir && siparis.kalemler.length > 1 && (
-                    <button type="button" className="ikincil" onClick={() => sil(k)}>Kalemi sil</button>
-                  )}
-                </div>
-              )
-            )}
-          </li>
-        ))}
-      </ul>
+              <button type="button" className="dugme" onClick={() => setKalemEkleniyor(true)}>
+                <Simge ad="arti" />
+                Kalem ekle
+              </button>
+            )
+          )}
+        </div>
 
-      {/* Siparişe yeni kalem ekleme (yalnız Talep alındı / Ölçü bekliyor durumunda) */}
-      {kalemDegistirebilir && (
-        kalemEkleniyor ? (
-          <KalemEkleFormu vazgec={() => setKalemEkleniyor(false)}
-            ekle={async (istekler) => {
-              setSiparis(await kalemEkle(siparisId, istekler))
-              setKalemEkleniyor(false)
-              setMesaj('Kalem eklendi.')
-            }} />
-        ) : (
-          <button type="button" className="ikincil" onClick={() => setKalemEkleniyor(true)}>+ Kalem ekle</button>
-        )
-      )}
+        {/* Tahmini ücret, (yalnız patrona) maliyet dağılımı ve durumu ilerletme düğmesi */}
+        <aside className="ozet-kutusu">
+          <div>
+            <p className="soluk">Tahmini ücret</p>
+            {siparis.tahminiUcret == null
+              ? <p><strong>Ölçü girilince hesaplanır.</strong></p>
+              : <p className="buyuk-tutar">{tl(siparis.tahminiUcret)}</p>}
+          </div>
+          {maliyet && <MaliyetDagilimi {...maliyet} />}
+          {ilerletebilir && (
+            <button type="button" className="dugme ana" disabled={ilerletiliyor} onClick={ilerlet}>
+              {ilerletiliyor ? 'Kaydediliyor…' : durum.ilerlet}
+            </button>
+          )}
+          {sonDurum && <p><strong>Bu sipariş tamamlandı.</strong></p>}
+        </aside>
+      </div>
     </section>
+  )
+}
+
+// Sayfanın başındaki sipariş listesine dönüş bağlantısı
+function GeriBaglantisi() {
+  return <Link to="/siparisler" className="geri"><Simge ad="solOk" />Siparişler</Link>
+}
+
+// Kalemin ölçüleri; sütunlar ürün ailesine göre değişir (kornişte boy, yalnız kumaşlıda pile)
+function OlcuTablosu({ kalem }: { kalem: SiparisKalemiResponse }) {
+  if (kalem.olculer.length === 0) return <p className="soluk olcu-yok">Ölçü girilmedi. Girilince fiyat hesaplanır.</p>
+  return (
+    <table className="olcu-tablosu">
+      <thead>
+        <tr>
+          <th>Cam</th><th>En</th>
+          {kalem.aile !== 'METRELIK' && <th>Boy</th>}
+          {kalem.aile === 'KUMASLI' && <th>Pile</th>}
+          <th>Ölçü</th>
+        </tr>
+      </thead>
+      <tbody>
+        {kalem.olculer.map((o) => (
+          <tr key={o.id}>
+            <td>{o.camAciklamasi ?? 'Belirtilmedi'}</td>
+            <td>{sayiYaz(o.en)} cm</td>
+            {kalem.aile !== 'METRELIK' && <td>{sayiYaz(o.boy)} cm</td>}
+            {kalem.aile === 'KUMASLI' && <td>{sayiYaz(o.pileOrani)}</td>}
+            <td>{o.kesinOlcu ? 'Kesin' : 'Tahmini'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+// Alış, işçilik ve kârın ücret içindeki payı: oranlı bir çubuk ve tutarlar
+function MaliyetDagilimi(p: Maliyet) {
+  return (
+    <>
+      <div className="maliyet-cubugu" aria-hidden="true">
+        <span className="pay-alis" style={{ flexGrow: p.alis }} />
+        <span className="pay-iscilik" style={{ flexGrow: p.iscilik }} />
+        <span className="pay-kar" style={{ flexGrow: p.kar }} />
+      </div>
+      <dl>
+        <div><dt><span className="pay-alis" />Alış</dt><dd>{tl(p.alis)}</dd></div>
+        <div><dt><span className="pay-iscilik" />İşçilik</dt><dd>{tl(p.iscilik)}</dd></div>
+        <div><dt><span className="pay-kar" />Kâr</dt><dd>{tl(p.kar)}</dd></div>
+      </dl>
+      <p className="soluk">Alış, işçilik ve kârı yalnız patron görür.</p>
+    </>
   )
 }
 
@@ -288,18 +343,13 @@ function OlcuFormu(p: {
   }
 
   return (
-    <form className="olcu-formu" onSubmit={gonder}>
+    <form className="form-kutusu" onSubmit={gonder}>
       {/* enAzBir: evde ölçüde en az bir cam satırı kalmalı */}
       <OlcuSatirlari aile={kalem.aile} olculer={olculer} degistir={setOlculer} enAzBir />
-      {hata && (
-        <div className="hata">
-          {hata}
-          {ayrintilar.length > 0 && <ul>{ayrintilar.map((a) => <li key={a}>{a}</li>)}</ul>}
-        </div>
-      )}
+      <HataKutusu mesaj={hata} ayrintilar={ayrintilar} />
       <div className="dugmeler">
-        <button type="submit" disabled={gonderiliyor}>{gonderiliyor ? 'Kaydediliyor…' : 'Ölçüleri kaydet'}</button>
-        <button type="button" className="ikincil" onClick={p.vazgec}>Vazgeç</button>
+        <button type="submit" className="dugme ana" disabled={gonderiliyor}>{gonderiliyor ? 'Kaydediliyor…' : 'Ölçüleri kaydet'}</button>
+        <button type="button" className="dugme" onClick={p.vazgec}>Vazgeç</button>
       </div>
     </form>
   )
@@ -339,21 +389,16 @@ function KalemEkleFormu(p: {
   }
 
   return (
-    <form className="kart genis-kart" onSubmit={gonder}>
+    <form className="form-kutusu" onSubmit={gonder}>
       {secim ? (
         <KalemFormu secim={secim} deger={kalem} degistir={setKalem} baslik="Yeni kalem" />
       ) : (
-        !hata && <p className="bilgi">Katalog yükleniyor…</p>
+        !hata && <p className="soluk">Katalog yükleniyor…</p>
       )}
-      {hata && (
-        <div className="hata">
-          {hata}
-          {ayrintilar.length > 0 && <ul>{ayrintilar.map((a) => <li key={a}>{a}</li>)}</ul>}
-        </div>
-      )}
+      <HataKutusu mesaj={hata} ayrintilar={ayrintilar} />
       <div className="dugmeler">
-        <button type="submit" disabled={gonderiliyor || !secim}>{gonderiliyor ? 'Kaydediliyor…' : 'Kalemi ekle'}</button>
-        <button type="button" className="ikincil" onClick={p.vazgec}>Vazgeç</button>
+        <button type="submit" className="dugme ana" disabled={gonderiliyor || !secim}>{gonderiliyor ? 'Kaydediliyor…' : 'Kalemi ekle'}</button>
+        <button type="button" className="dugme" onClick={p.vazgec}>Vazgeç</button>
       </div>
     </form>
   )

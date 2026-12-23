@@ -9,6 +9,7 @@ public record SecimKalemiResponse(
         Long id,
         String kod,
         String ad,
-        Long urunTuruId
+        Long urunTuruId,
+        boolean gorselVar // Fotoğrafı yüklenmiş mi
 ) {
 }

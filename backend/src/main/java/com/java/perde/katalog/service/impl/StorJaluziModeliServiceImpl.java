@@ -7,6 +7,7 @@ import com.java.perde.katalog.entity.Tedarikci;
 import com.java.perde.katalog.entity.UrunTuru;
 import com.java.perde.katalog.enums.UrunAilesi;
 import com.java.perde.katalog.mapper.StorJaluziModeliMapper;
+import com.java.perde.katalog.repository.StorJaluziGorseliRepository;
 import com.java.perde.katalog.repository.StorJaluziModeliRepository;
 import com.java.perde.katalog.repository.TedarikciRepository;
 import com.java.perde.katalog.repository.UrunTuruRepository;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 /** Stor/jaluzi modeli iş mantığı. Her dükkan sadece kendi modellerini, tedarikçilerini ve ürün türlerini kullanır. */
 @Service
@@ -26,6 +28,7 @@ import java.util.List;
 public class StorJaluziModeliServiceImpl implements StorJaluziModeliService {
 
     private final StorJaluziModeliRepository modelRepository;
+    private final StorJaluziGorseliRepository storJaluziGorseliRepository;
     private final TedarikciRepository tedarikciRepository;
     private final UrunTuruRepository urunTuruRepository;
     private final DukkanRepository dukkanRepository;
@@ -40,14 +43,15 @@ public class StorJaluziModeliServiceImpl implements StorJaluziModeliService {
         Tedarikci tedarikci = tedarikciGetir(dukkanId, istek.tedarikciId());
         UrunTuru urunTuru = urunTuruGetir(dukkanId, istek.urunTuruId());
         StorJaluziModeli model = modelMapper.olustur(istek, dukkanRepository.getReferenceById(dukkanId), tedarikci, urunTuru);
-        return modelMapper.cevabaCevir(modelRepository.save(model));
+        return modelMapper.cevabaCevir(modelRepository.save(model), false); // Fotoğraf sonra ayrı istekle yüklenir
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<StorJaluziModeliResponse> listele(Long dukkanId) {
+        Set<Long> gorseliOlanlar = storJaluziGorseliRepository.gorseliOlanlar(dukkanId);
         return modelRepository.findByDukkanIdOrderByKod(dukkanId).stream()
-                .map(modelMapper::cevabaCevir)
+                .map(m -> modelMapper.cevabaCevir(m, gorseliOlanlar.contains(m.getId())))
                 .toList();
     }
 
@@ -63,7 +67,7 @@ public class StorJaluziModeliServiceImpl implements StorJaluziModeliService {
         UrunTuru urunTuru = urunTuruGetir(dukkanId, istek.urunTuruId());
         modelMapper.guncelle(model, istek, tedarikci, urunTuru);
         // save çağrılmaz: işlem içinde yüklenen kayıt değişince Hibernate işlem sonunda kendisi günceller
-        return modelMapper.cevabaCevir(model);
+        return modelMapper.cevabaCevir(model, storJaluziGorseliRepository.gorselVarMi(id));
     }
 
     // Tedarikçi bu dükkana ait değilse ya da yoksa "bulunamadı" hatası verilir.

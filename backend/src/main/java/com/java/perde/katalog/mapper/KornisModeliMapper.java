@@ -26,14 +26,15 @@ public class KornisModeliMapper {
         kornisModeli.setTedarikci(tedarikci);
     }
 
-    public KornisModeliResponse cevabaCevir(KornisModeli kornisModeli) {
+    public KornisModeliResponse cevabaCevir(KornisModeli kornisModeli, boolean gorselVar) {
         return new KornisModeliResponse(
                 kornisModeli.getId(),
                 kornisModeli.getKod(),
                 kornisModeli.getAd(),
                 kornisModeli.getFiyat(),
                 kornisModeli.getTedarikci().getId(),
-                kornisModeli.getTedarikci().getAd()
+                kornisModeli.getTedarikci().getAd(),
+                gorselVar
         );
     }
 

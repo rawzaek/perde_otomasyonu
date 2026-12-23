@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// Uygulamanın yazı tipi (Archivo)
+import './yazitipi/archivo.css'
 // Bütün sayfaların ortak stilleri (renkler, temalar, yerleşim)
 import './index.css'
 import App from './App.tsx'

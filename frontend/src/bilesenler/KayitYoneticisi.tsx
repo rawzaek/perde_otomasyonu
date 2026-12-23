@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiHatasi, hataMesaji } from '../api/istemci.ts'
+import { katalogGorseli, type GorselBolumu } from '../api/katalog.ts'
+import GorselSecici, { type GorselSecimi } from './GorselSecici.tsx'
+import HataKutusu from './HataKutusu.tsx'
+import { gorseliUnut } from './katalogGorselleri.ts'
+import KatalogFotografi from './KatalogFotografi.tsx'
+import KumasOrnegi from './KumasOrnegi.tsx'
+import Simge from './Simge.tsx'
 
 /** Formdaki bir alanın tanımı. */
 export type AlanTanimi = {
@@ -14,11 +21,23 @@ export type AlanTanimi = {
 // Formdaki değerler: alan adı → yazılan metin
 export type Veri = Record<string, string>
 
-type Ozellikler<T extends { id: number }> = {
+/** Kumaş örneğiyle gösterilen listelerin (kumaş, stor/jaluzi, korniş) ek bilgileri. */
+export type OrnekTanimi<T> = {
+  /** Kayıttan örneğin çizileceği ad. */
+  kayittan: (kayit: T) => string
+  /** Formda yazılanlardan örneğin çizileceği ad. */
+  formdan: (veri: Veri) => string
+  /** Arama kutusunun bakacağı metin (ad ve kod). */
+  aramaMetni: (kayit: T) => string
+  /** Kayda eklenen gerçek fotoğrafın arka uçtaki bölümü ve çekim ipucu. */
+  fotograf: { bolum: GorselBolumu; ipucu: string }
+}
+
+type Ozellikler<T extends { id: number; gorselVar?: boolean }> = {
   alanlar: AlanTanimi[]
   bosKayit: Veri
   yukle: () => Promise<T[]>
-  ekle: (veri: Record<string, unknown>) => Promise<unknown>
+  ekle: (veri: Record<string, unknown>) => Promise<T>
   /** Arka uçta güncelleme ucu yoksa verilmez; o zaman "Düzenle" düğmesi çıkmaz. */
   guncelle?: (id: number, veri: Record<string, unknown>) => Promise<unknown>
   /** Listede bir satırın nasıl görüneceği. */
@@ -28,6 +47,8 @@ type Ozellikler<T extends { id: number }> = {
   /** Bu satır düzenlenebilir mi (ör. hazır korniş tipleri değil). */
   duzenlenebilir?: (kayit: T) => boolean
   yeniEtiketi: string
+  /** Verilirse kayıtlar kumaş örnekli kartlar olarak çizilir ve arama kutusu çıkar. */
+  ornekli?: OrnekTanimi<T>
   /** Liste değişince üst bileşene haber verir (ör. tedarikçi seçeneklerini yenilemek için). */
   degisti?: () => void
 }
@@ -37,8 +58,8 @@ type Ozellikler<T extends { id: number }> = {
  * üretilir; sayı alanları gönderilirken sayıya çevrilir, boş bırakılanlar null gider.
  * Arka uçta silme ucu olmadığı için silme düğmesi yoktur.
  */
-export default function KayitYoneticisi<T extends { id: number }>(o: Ozellikler<T>) {
-  const { yukle } = o
+export default function KayitYoneticisi<T extends { id: number; gorselVar?: boolean }>(o: Ozellikler<T>) {
+  const { yukle, ornekli } = o
   // Arka uçtan gelen kayıt listesi
   const [kayitlar, setKayitlar] = useState<T[]>([])
   const [yukleniyor, setYukleniyor] = useState(true)
@@ -49,6 +70,12 @@ export default function KayitYoneticisi<T extends { id: number }>(o: Ozellikler<
   const [hata, setHata] = useState<string | null>(null)
   const [alanHatalari, setAlanHatalari] = useState<Record<string, string>>({})
   const [gonderiliyor, setGonderiliyor] = useState(false)
+  // Formdaki fotoğraf seçimi ve fotoğrafın küçültülmesinin sürüp sürmediği
+  const [gorsel, setGorsel] = useState<GorselSecimi>(null)
+  const [gorselHazirlaniyor, setGorselHazirlaniyor] = useState(false)
+  // Fotoğraf değiştikçe artar; ekrandaki fotoğraflar yeniden indirilsin diye key olarak kullanılır
+  const [gorselSurumu, setGorselSurumu] = useState(0)
+  const [arama, setArama] = useState('')
 
   // Listeyi arka uçtan yeniden yükler
   const yenile = useCallback(() => {
@@ -68,8 +95,23 @@ export default function KayitYoneticisi<T extends { id: number }>(o: Ozellikler<
   function ac(kayit: T | null) {
     setHata(null)
     setAlanHatalari({})
+    setGorsel(null)
     setDuzenlenen(kayit ? kayit.id : null)
     setVeri(kayit && o.formaCevir ? o.formaCevir(kayit) : o.bosKayit)
+  }
+
+  // Seçilen fotoğrafı yükler ya da kaldırılanı siler; dokunulmadıysa bir şey yapmaz
+  async function gorseliKaydet(id: number) {
+    if (!gorsel || !ornekli) return
+    const { bolum } = ornekli.fotograf
+    if (gorsel === 'sil') {
+      await katalogGorseli.sil(bolum, id)
+      gorseliUnut(bolum, id)
+    } else {
+      await katalogGorseli.kaydet(bolum, id, gorsel)
+      gorseliUnut(bolum, id)
+      setGorselSurumu((s) => s + 1)
+    }
   }
 
   async function gonder(e: FormEvent) {
@@ -85,69 +127,137 @@ export default function KayitYoneticisi<T extends { id: number }>(o: Ozellikler<
     setHata(null)
     setAlanHatalari({})
     setGonderiliyor(true)
+    // Kaydın kendisi yazıldı mı; hata fotoğraftan mı geldi anlamak için
+    let kayitTamam = false
     try {
       // Yeni kayıtsa ekle, değilse güncelle; sonra formu kapat ve listeyi yenile
-      if (duzenlenen == null) await o.ekle(gonderilecek)
-      else await o.guncelle?.(duzenlenen, gonderilecek)
+      let id = duzenlenen
+      if (id == null) {
+        id = (await o.ekle(gonderilecek)).id
+        // Kayıt artık var: aşağıda fotoğraf yüklenemezse "Kaydet" ikinci bir kayıt açmasın, bunu güncellesin
+        if (gorsel) setDuzenlenen(id)
+      } else await o.guncelle?.(id, gonderilecek)
+      kayitTamam = true
+      await gorseliKaydet(id)
       setDuzenlenen(undefined)
       yenile()
       o.degisti?.()
     } catch (err) {
-      setHata(hataMesaji(err, 'Kaydedilemedi.'))
+      const mesaj = hataMesaji(err, 'Kaydedilemedi.')
+      setHata(kayitTamam ? `Bilgiler kaydedildi ama fotoğraf kaydedilemedi: ${mesaj}` : mesaj)
+      // Liste sessizce tazelenir; yenile() yukarıdaki hata mesajını silerdi
+      if (kayitTamam) yukle().then(setKayitlar, () => {})
       if (err instanceof ApiHatasi) setAlanHatalari(err.alanlar)
     } finally {
       setGonderiliyor(false)
     }
   }
 
+  // Aramaya uyan kayıtlar (arama kutusu yalnız örnekli listelerde vardır)
+  const aranan = arama.trim().toLocaleLowerCase('tr')
+  const gorunenler = ornekli
+    ? kayitlar.filter((k) => ornekli.aramaMetni(k).toLocaleLowerCase('tr').includes(aranan))
+    : kayitlar
+  const formAcik = duzenlenen !== undefined
+  const duzenlenenKayit = kayitlar.find((k) => k.id === duzenlenen)
+
+  // Kaydın "Düzenle" düğmesi; güncellenemeyen kayıtlarda çıkmaz
+  const duzenleDugmesi = (k: T) =>
+    o.guncelle && (o.duzenlenebilir?.(k) ?? true) && (
+      <button type="button" className="dugme kucuk" onClick={() => ac(k)}>
+        <Simge ad="kalem" />
+        Düzenle
+      </button>
+    )
+
   return (
     <div>
-      {/* Form kapalıyken yalnız 'ekle' düğmesi, açıkken form görünür */}
-      {duzenlenen === undefined ? (
-        <button type="button" onClick={() => ac(null)}>
-          + {o.yeniEtiketi}
-        </button>
-      ) : (
-        <form className="kart" onSubmit={gonder}>
-          <h2>{duzenlenen === null ? o.yeniEtiketi : 'Düzenle'}</h2>
-          {o.alanlar.map((a) => (
-            <AlanGirdisi
-              key={a.ad}
-              alan={a}
-              deger={veri[a.ad]}
-              hata={alanHatalari[a.ad]}
-              degistir={(d) => setVeri((v) => ({ ...v, [a.ad]: d }))}
+      {/* Üstte (örnekli listelerde) arama kutusu ve ekleme düğmesi */}
+      <div className="arac-cubugu">
+        {ornekli && (
+          <div className="alan arama">
+            <label htmlFor="katalog-arama">Ad veya kod</label>
+            <Simge ad="ara" />
+            <input id="katalog-arama" type="search" value={arama} onChange={(e) => setArama(e.target.value)} />
+          </div>
+        )}
+        {!formAcik && (
+          <button type="button" className="dugme ana" onClick={() => ac(null)}>
+            <Simge ad="arti" />
+            {o.yeniEtiketi}
+          </button>
+        )}
+      </div>
+
+      {formAcik && (
+        <form className={ornekli ? 'form-kutusu ornekli' : 'form-kutusu'} onSubmit={gonder}>
+          {/* Adı yazıldıkça kumaşın örneği çizilir; fotoğraf seçilirse yerine o gelir */}
+          {ornekli && (
+            <GorselSecici
+              secim={gorsel}
+              degistir={setGorsel}
+              kayitliVar={duzenlenenKayit?.gorselVar ?? false}
+              kayitli={duzenlenenKayit && (
+                <KatalogFotografi bolum={ornekli.fotograf.bolum} id={duzenlenenKayit.id} ad={ornekli.formdan(veri)}
+                  boyut="BUYUK" />
+              )}
+              ornek={<KumasOrnegi ad={ornekli.formdan(veri)} />}
+              ipucu={ornekli.fotograf.ipucu}
+              hazirlaniyor={gorselHazirlaniyor}
+              hazirlaniyorDegisti={setGorselHazirlaniyor}
             />
-          ))}
-          {hata && <p className="hata">{hata}</p>}
-          <div className="dugmeler">
-            <button type="submit" disabled={gonderiliyor}>
-              {gonderiliyor ? 'Kaydediliyor…' : 'Kaydet'}
-            </button>
-            <button type="button" className="ikincil" onClick={() => setDuzenlenen(undefined)}>
-              Vazgeç
-            </button>
+          )}
+          <div className="form">
+            <h2>{duzenlenen === null ? o.yeniEtiketi : 'Düzenle'}</h2>
+            <div className="iki-sutun">
+              {o.alanlar.map((a) => (
+                <AlanGirdisi
+                  key={a.ad}
+                  alan={a}
+                  deger={veri[a.ad]}
+                  hata={alanHatalari[a.ad]}
+                  degistir={(d) => setVeri((v) => ({ ...v, [a.ad]: d }))}
+                />
+              ))}
+            </div>
+            <HataKutusu mesaj={hata} />
+            <div className="dugmeler">
+              <button type="submit" className="dugme ana" disabled={gonderiliyor || gorselHazirlaniyor}>
+                {gonderiliyor ? 'Kaydediliyor…' : 'Kaydet'}
+              </button>
+              <button type="button" className="dugme" onClick={() => setDuzenlenen(undefined)}>
+                Vazgeç
+              </button>
+            </div>
           </div>
         </form>
       )}
 
-      {duzenlenen === undefined && hata && <p className="hata">{hata}</p>}
+      {!formAcik && <HataKutusu mesaj={hata} />}
 
-      {/* Kayıt listesi */}
+      {/* Kayıtlar: örnekli listelerde kumaş kartları, diğerlerinde sade satırlar */}
       {yukleniyor ? (
-        <p className="bilgi">Yükleniyor…</p>
-      ) : kayitlar.length === 0 ? (
-        <p className="bilgi">Henüz kayıt yok.</p>
-      ) : (
-        <ul className="liste">
-          {kayitlar.map((k) => (
+        <p className="soluk">Yükleniyor…</p>
+      ) : gorunenler.length === 0 ? (
+        <div className="bos-durum"><h2>{aranan ? 'Aramaya uyan kayıt yok' : 'Henüz kayıt yok'}</h2></div>
+      ) : ornekli ? (
+        <ul className="kumas-kartlari">
+          {gorunenler.map((k) => (
             <li key={k.id}>
+              {k.gorselVar
+                ? <KatalogFotografi key={gorselSurumu} bolum={ornekli.fotograf.bolum} id={k.id} ad={ornekli.kayittan(k)} />
+                : <KumasOrnegi ad={ornekli.kayittan(k)} />}
+              {o.satir(k)}
+              {duzenleDugmesi(k)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ul>
+          {gorunenler.map((k) => (
+            <li key={k.id} className="sade-satir">
               <div>{o.satir(k)}</div>
-              {o.guncelle && (o.duzenlenebilir?.(k) ?? true) && (
-                <button type="button" className="ikincil" onClick={() => ac(k)}>
-                  Düzenle
-                </button>
-              )}
+              {duzenleDugmesi(k)}
             </li>
           ))}
         </ul>
@@ -184,7 +294,7 @@ function AlanGirdisi(p: {
           inputMode={alan.tur === 'sayi' ? 'decimal' : undefined}
           onChange={(e) => p.degistir(e.target.value)} aria-invalid={p.hata ? true : undefined} />
       )}
-      {alan.ipucu && <small className="bilgi">{alan.ipucu}</small>}
+      {alan.ipucu && <small className="soluk">{alan.ipucu}</small>}
       {p.hata && <small className="alan-hatasi">{p.hata}</small>}
     </div>
   )

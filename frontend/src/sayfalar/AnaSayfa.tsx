@@ -1,106 +1,214 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { SIPARIS_GOREN_YETKILER, siparisListele, type SiparisDurumKodu } from '../api/siparis.ts'
+import { hataMesaji } from '../api/istemci.ts'
+import { tl } from '../api/katalog.ts'
+import {
+  DURUMLAR, SIPARIS_GOREN_YETKILER, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse,
+} from '../api/siparis.ts'
 import { ROL_ADI, YETKILER } from '../api/uyelik.ts'
+import HataKutusu from '../bilesenler/HataKutusu.tsx'
+import { KumasSeridi } from '../bilesenler/KumasOrnegi.tsx'
+import Simge from '../bilesenler/Simge.tsx'
+import { BeklemeSuresi, DurumRozeti } from '../bilesenler/SiparisDurumu.tsx'
+import SiparisKartelasi from '../bilesenler/SiparisKartelasi.tsx'
 import TarihSaat from '../bilesenler/TarihSaat.tsx'
+import { useSiparisKumaslari, type SiparisKumasi } from '../bilesenler/useSiparisKumaslari.ts'
 import { useOturum } from '../oturum/baglam.ts'
 
-// Aktif siparişlerin aşamaları, sırasıyla (arka uçtaki SiparisDurumKodu; teslim edilenler sayılmaz).
-// Üretim aşamaları arka uca eklenince buraya yeni kutucuk olarak gelir.
-const ASAMALAR: { kod: SiparisDurumKodu; ad: string }[] = [
-  { kod: 'TALEP_ALINDI', ad: 'Talep alındı' },
-  { kod: 'OLCU_BEKLIYOR', ad: 'Ölçü bekliyor' },
-  { kod: 'ONAY_BEKLIYOR', ad: 'Onay bekliyor' },
-]
+// Ana sayfadaki aşama kutuları: teslim edilenler dışındaki durumlar, sırasıyla
+const ASAMALAR = DURUMLAR.filter((d) => d.kod !== 'TESLIM_EDILDI')
+// Alttaki iki listede gösterilen en fazla sipariş sayısı
+const LISTE_UZUNLUGU = 5
 
-// Her durumdaki sipariş sayısı (durum kodu → sayı)
-type Sayilar = Partial<Record<SiparisDurumKodu, number>>
+// Fiyatı hesaplanmış siparişlerin tahmini toplamı
+const toplamUcret = (liste: SiparisOzetResponse[]) => liste.reduce((toplam, s) => toplam + (s.tahminiUcret ?? 0), 0)
 
-// Ana sayfa: karşılama, kısayol, aktif sipariş sayıları, rol bilgisi ve sağda tarih-saat
+/** Ana sayfa. Siparişleri görebilenler sipariş panosunu, diğerleri tarih ve kendi bilgilerini görür. */
 export default function AnaSayfa() {
   const { kullanici, yetkiVar } = useOturum()
-  const [ozet, setOzet] = useState<Sayilar | null>(null)
-
-  // Hangi bölümlerin görüneceği rol ve yetkiye göre belirlenir
-  const siparisGorur = kullanici?.rol !== 'TERZI' && yetkiVar(SIPARIS_GOREN_YETKILER)
-  const musteriEkler = kullanici?.rol !== 'TERZI' && yetkiVar('SIPARIS_OLUSTURMA')
-
-  useEffect(() => {
-    // Ayrı bir özet ucu yok: aktif siparişler listelenip duruma göre sayılır.
-    if (!siparisGorur) return
-    siparisListele()
-      .then((l) => {
-        const sayilar: Sayilar = {}
-        // Her siparişi kendi durumunun sayacına ekle
-        for (const s of l) sayilar[s.durum] = (sayilar[s.durum] ?? 0) + 1
-        setOzet(sayilar)
-      })
-      .catch(() => setOzet(null))
-  }, [siparisGorur])
-
   if (!kullanici) return null
+  const siparisGorur = kullanici.rol !== 'TERZI' && yetkiVar(SIPARIS_GOREN_YETKILER)
 
   return (
-    <div className="ana-sayfa">
-      <section className="ana-akis">
-        <h1>Merhaba{kullanici.gorunenAd ? `, ${kullanici.gorunenAd}` : ''}</h1>
-        <p className="bilgi">
-          {ROL_ADI[kullanici.rol]}
-          {kullanici.dukkanAd && `, ${kullanici.dukkanAd}`}
-        </p>
+    <>
+      {siparisGorur ? <SiparisPanosu /> : <KarsilamaPanosu />}
 
-        {/* Tek kısayol: yeni müşteri ekleme */}
-        {musteriEkler && (
-          <p className="hizli-islem">
-            <Link to="/musteri" className="dugme-baglanti">Yeni müşteri ekle</Link>
-          </p>
-        )}
+      {/* Eleman kendi yetkilerini görür */}
+      {kullanici.rol === 'ELEMAN' && (
+        <section className="yetki-bolumu">
+          <h2>Yetkileriniz</h2>
+          {kullanici.yetkiler.length === 0 ? (
+            <p className="soluk">Size henüz yetki verilmemiş.</p>
+          ) : (
+            <ul className="etiketler">
+              {YETKILER.filter((y) => kullanici.yetkiler.includes(y.kod)).map((y) => <li key={y.kod}>{y.ad}</li>)}
+            </ul>
+          )}
+          <p className="soluk">Patron yetkilerinizi değiştirirse yenileri çıkış yapıp yeniden girince görünür.</p>
+        </section>
+      )}
+    </>
+  )
+}
 
-        {/* Aktif siparişler: her kutucuk o durumdaki siparişlere süzülmüş listeye gider */}
-        {siparisGorur && (
-          <>
-            <h2>Aktif siparişler</h2>
-            <nav className="asamalar" aria-label="Aşamalarına göre aktif siparişler">
-              {ASAMALAR.map((a) => (
-                <Link key={a.kod} to={`/siparisler?durum=${a.kod}`} className="asama">
-                  <span className="asama-sayi">{ozet ? (ozet[a.kod] ?? 0) : '–'}</span>
-                  <span className="asama-ad">{a.ad}</span>
-                </Link>
-              ))}
-            </nav>
-          </>
-        )}
-
-        {/* Eleman kendi yetkilerini görür */}
-        {kullanici.rol === 'ELEMAN' && (
-          <>
-            <h2>Yetkileriniz</h2>
-            {kullanici.yetkiler.length === 0 ? (
-              <p className="bilgi">Size henüz yetki verilmemiş.</p>
-            ) : (
-              <ul className="liste">
-                {YETKILER.filter((y) => kullanici.yetkiler.includes(y.kod)).map((y) => (
-                  <li key={y.kod}>{y.ad}</li>
-                ))}
-              </ul>
-            )}
-            <p className="uyari">
-              Patron yetkilerinizi değiştirirse yenileri çıkış yapıp yeniden girince görünür.
-            </p>
-          </>
-        )}
-
-        {/* Terziye dükkan ekleme yönlendirmesi */}
-        {kullanici.rol === 'TERZI' && (
+// Sipariş görmeyen kullanıcılar (terzi ve yetkisi olmayan eleman): karşılama ve takvim
+function KarsilamaPanosu() {
+  const { kullanici, yetkiVar } = useOturum()
+  if (!kullanici) return null
+  return (
+    <>
+      <div className="sayfa-basligi">
+        <div>
+          <h1>Merhaba{kullanici.gorunenAd ? `, ${kullanici.gorunenAd}` : ''}</h1>
           <p>
-            Bir dükkanla çalışmak için patronun verdiği terzi kodunu{' '}
-            <Link to="/dukkan-ekle">Dükkan ekle</Link> ekranına girin.
+            {ROL_ADI[kullanici.rol]}
+            {kullanici.dukkanAd && `, ${kullanici.dukkanAd}`}
           </p>
+        </div>
+        {/* Siparişleri göremeyen ama sipariş açabilen eleman için kısayollar */}
+        {kullanici.rol !== 'TERZI' && yetkiVar('SIPARIS_OLUSTURMA') && <KisayolDugmeleri />}
+        {/* Terzi önce bir dükkana bağlanır */}
+        {kullanici.rol === 'TERZI' && (
+          <Link to="/dukkan-ekle" className="dugme ana"><Simge ad="dukkan" />Dükkan ekle</Link>
         )}
-      </section>
-
-      {/* Sağda gün, saat ve küçük takvim (telefonda üstte tek satır) */}
+      </div>
+      {kullanici.rol === 'TERZI' && (
+        <p className="tanitim">Bir dükkanla çalışmak için patronun verdiği terzi kodunu “Dükkan ekle” ekranına girin.</p>
+      )}
       <TarihSaat />
+    </>
+  )
+}
+
+// Başlığın yanındaki iki kısayol: yeni müşteri ve yeni sipariş
+function KisayolDugmeleri() {
+  return (
+    <div className="dugmeler">
+      <Link to="/musteri?yeni=1" className="dugme"><Simge ad="kisiEkle" />Yeni müşteri</Link>
+      <Link to="/siparisler/yeni" className="dugme ana"><Simge ad="arti" />Yeni sipariş</Link>
     </div>
+  )
+}
+
+// Sipariş panosu: kumaş kartelası, aşama kutuları, en uzun bekleyenler ve son açılanlar
+function SiparisPanosu() {
+  const { kullanici, yetkiVar } = useOturum()
+  // Aktif siparişler; yüklenene kadar null
+  const [siparisler, setSiparisler] = useState<SiparisOzetResponse[] | null>(null)
+  const [hata, setHata] = useState<string | null>(null)
+  // Bugünün yazılışı (ör. 22 Aralık Salı)
+  const [bugun] = useState(() =>
+    new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }))
+
+  useEffect(() => {
+    // Ayrı bir özet ucu yok: aktif siparişler listelenir, sayılar ve toplamlar buradan çıkarılır
+    siparisListele()
+      .then(setSiparisler)
+      .catch((e) => setHata(hataMesaji(e, 'Siparişler yüklenemedi.')))
+  }, [])
+
+  // En eski sipariş başta; eşitlikte numarası küçük olan önce gelir
+  const eskidenYeniye = useMemo(
+    () => [...(siparisler ?? [])].sort((a, b) =>
+      a.olusturulmaZamani.localeCompare(b.olusturulmaZamani) || a.id - b.id),
+    [siparisler],
+  )
+  const kumaslar = useSiparisKumaslari(eskidenYeniye)
+
+  const siparisAcar = yetkiVar('SIPARIS_OLUSTURMA')
+  // Her aşamadaki siparişler, ASAMALAR ile aynı sırada
+  const asamadakiler = ASAMALAR.map((a) => eskidenYeniye.filter((s) => s.durum === a.kod))
+  const olcuBekleyen = eskidenYeniye.filter((s) => s.durum === 'OLCU_BEKLIYOR').length
+
+  // Günün işi başlıkta söylenir; siparişler gelene kadar karşılama yazısı durur
+  const baslik = siparisler === null
+    ? 'Merhaba'
+    : olcuBekleyen > 0 ? `${olcuBekleyen} sipariş ölçü bekliyor` : 'Ölçü bekleyen sipariş yok'
+
+  return (
+    <>
+      <div className="sayfa-basligi">
+        <div>
+          <h1>{baslik}</h1>
+          <p>
+            Merhaba{kullanici?.gorunenAd ? ` ${kullanici.gorunenAd}` : ''}, bugün {bugun}.
+            {eskidenYeniye.length > 0 &&
+              ` ${eskidenYeniye.length} aktif siparişin tahmini toplamı ${tl(toplamUcret(eskidenYeniye))}.`}
+          </p>
+        </div>
+        {siparisAcar && <KisayolDugmeleri />}
+      </div>
+
+      <HataKutusu mesaj={hata} />
+      {siparisler === null && !hata && <p className="soluk">Yükleniyor…</p>}
+
+      {siparisler?.length === 0 && (
+        <div className="bos-durum">
+          <h2>Kartela boş</h2>
+          <p className="soluk">İlk sipariş açılınca kumaşı burada görünür.</p>
+        </div>
+      )}
+
+      {eskidenYeniye.length > 0 && (
+        <>
+          <SiparisKartelasi siparisler={eskidenYeniye} kumaslar={kumaslar} />
+
+          {/* Aşama kutuları: genişlikleri sipariş sayısıyla orantılıdır, basınca süzülmüş listeye gider */}
+          <nav className="asamalar" aria-label="Aşamalarına göre aktif siparişler"
+            style={{ gridTemplateColumns: asamadakiler.map((l) => `minmax(190px, ${Math.max(l.length, 1)}fr)`).join(' ') }}>
+            {ASAMALAR.map((asama, i) => (
+              <AsamaKutusu key={asama.kod} kod={asama.kod} ad={asama.ad} siparisler={asamadakiler[i]} />
+            ))}
+          </nav>
+
+          <div className="iki-liste">
+            <SiparisListesi baslik="En uzun bekleyenler" tumuBaglantisi kumaslar={kumaslar}
+              siparisler={eskidenYeniye.slice(0, LISTE_UZUNLUGU)} />
+            <SiparisListesi baslik="Son açılan siparişler" kumaslar={kumaslar}
+              siparisler={eskidenYeniye.slice(-LISTE_UZUNLUGU).reverse()} />
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+
+// Bir aşamadaki sipariş sayısı ve tahmini toplamı
+function AsamaKutusu({ kod, ad, siparisler }: { kod: SiparisDurumKodu; ad: string; siparisler: SiparisOzetResponse[] }) {
+  return (
+    <Link to={`/siparisler?durum=${kod}`} className={`asama durum-${kod.toLowerCase()}`}>
+      <span className="asama-adi">{ad}<Simge ad="sagOk" /></span>
+      <span className="asama-degerleri">
+        <strong>{siparisler.length}</strong>
+        <span>{tl(toplamUcret(siparisler))}</span>
+      </span>
+    </Link>
+  )
+}
+
+// Ana sayfanın altındaki kısa sipariş listelerinden biri
+function SiparisListesi(p: {
+  baslik: string
+  siparisler: SiparisOzetResponse[]
+  kumaslar: (s: SiparisOzetResponse) => SiparisKumasi[] | undefined
+  tumuBaglantisi?: boolean
+}) {
+  return (
+    <section>
+      <div className="liste-basligi">
+        <h2>{p.baslik}</h2>
+        {p.tumuBaglantisi && <Link to="/siparisler">Tüm siparişler</Link>}
+      </div>
+      {p.siparisler.map((s) => (
+        <Link key={s.id} to={`/siparisler/${s.id}`} className="siparis-satiri kisa">
+          <KumasSeridi kumaslar={p.kumaslar(s)} />
+          <span>
+            <strong>{s.musteriAdSoyad}</strong>
+            <small><DurumRozeti durum={s.durum} /> {s.tahminiUcret == null ? 'Fiyat yok' : tl(s.tahminiUcret)}</small>
+          </span>
+          <BeklemeSuresi durum={s.durum} olusturulmaZamani={s.olusturulmaZamani} />
+        </Link>
+      ))}
+    </section>
   )
 }
