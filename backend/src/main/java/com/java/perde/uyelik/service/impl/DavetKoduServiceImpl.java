@@ -1,6 +1,7 @@
 package com.java.perde.uyelik.service.impl;
 
 import com.java.perde.ortak.exception.IsKuraliException;
+import com.java.perde.ortak.exception.KayitBulunamadiException;
 import com.java.perde.uyelik.dto.request.DavetKoduOlusturRequest;
 import com.java.perde.uyelik.dto.response.DavetKoduResponse;
 import com.java.perde.uyelik.entity.DavetKodu;
@@ -19,6 +20,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -56,6 +58,26 @@ public class DavetKoduServiceImpl implements DavetKoduService {
         davetKodu.setYetkiler(new HashSet<>(yetkiler));
         davetKoduRepository.save(davetKodu);
 
+        return davetKoduMapper.cevabaCevir(davetKodu);
+    }
+
+    @Override
+    @Transactional(readOnly = true) // Yetkiler LAZY: işlem içinde okunur
+    public List<DavetKoduResponse> listele(Long dukkanId) {
+        return davetKoduRepository.findByDukkanIdOrderByIdDesc(dukkanId).stream()
+                .map(davetKoduMapper::cevabaCevir)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public DavetKoduResponse iptalEt(Long dukkanId, Long davetId) {
+        int degisen = davetKoduRepository.iptalEt(davetId, dukkanId);
+        DavetKodu davetKodu = davetKoduRepository.findByIdAndDukkanId(davetId, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Davet kodu bulunamadı"));
+        if (degisen == 0) {
+            throw new IsKuraliException("Kullanılmış ya da iptal edilmiş kod iptal edilemez");
+        }
         return davetKoduMapper.cevabaCevir(davetKodu);
     }
 

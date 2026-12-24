@@ -1,6 +1,7 @@
 package com.java.perde.uyelik.entity;
 
 import com.java.perde.ortak.entity.BaseEntity;
+import com.java.perde.uyelik.enums.DavetDurumu;
 import com.java.perde.uyelik.enums.DavetTuru;
 import com.java.perde.uyelik.enums.Yetki;
 import jakarta.persistence.CollectionTable;
@@ -59,6 +60,17 @@ public class DavetKodu extends BaseEntity {
     /** Kod kullanılabilir mi: kullanılmamış, iptal edilmemiş ve süresi dolmamış. */
     public boolean gecerliMi(Instant simdi) {
         return !kullanildi && !iptalEdildi && simdi.isBefore(gecerlilikBitisi);
+    }
+
+    /** Listede gösterilecek durum. Kullanılmış kod, süresi dolsa da "kullanıldı" görünür. */
+    public DavetDurumu durum(Instant simdi) {
+        if (kullanildi) {
+            return DavetDurumu.KULLANILDI;
+        }
+        if (iptalEdildi) {
+            return DavetDurumu.IPTAL_EDILDI;
+        }
+        return simdi.isBefore(gecerlilikBitisi) ? DavetDurumu.GECERLI : DavetDurumu.SURESI_DOLDU;
     }
 
 }
