@@ -20,6 +20,14 @@ public final class SiparisDurumlari {
                 return new OlcuBekliyorDurumu();
             case ONAY_BEKLIYOR:
                 return new OnayBekliyorDurumu();
+            case HAZIRLANIYOR:
+                return new HazirlaniyorDurumu();
+            case MONTAJ_BEKLIYOR:
+                return new MontajBekliyorDurumu();
+            case DUKKANDAN_TESLIM_BEKLIYOR:
+                return new DukkandanTeslimBekliyorDurumu();
+            case IPTAL_EDILDI:
+                return new IptalEdildiDurumu();
             case TESLIM_EDILDI:
                 return new TeslimEdildiDurumu();
             default:

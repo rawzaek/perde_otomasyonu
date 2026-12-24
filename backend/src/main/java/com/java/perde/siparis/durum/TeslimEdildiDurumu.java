@@ -2,6 +2,7 @@ package com.java.perde.siparis.durum;
 
 import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
+import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.enums.Yetki;
 
 /** Son durum: teslim edilmiş sipariş ilerletilemez. */
@@ -18,13 +19,13 @@ public class TeslimEdildiDurumu implements SiparisDurumu {
     }
 
     @Override
-    public SiparisDurumu sonraki() {
+    public SiparisDurumu sonraki(TeslimSekli teslimSekli) {
         throw new IsKuraliException("Teslim edilmiş sipariş ilerletilemez");
     }
 
     @Override
-    public boolean olcuDegistirilebilir() {
-        return false; // Teslim edilmiş siparişin ölçüsü değişmez
+    public boolean bittiMi() {
+        return true;
     }
 
 }

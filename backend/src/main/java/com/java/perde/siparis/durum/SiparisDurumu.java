@@ -1,6 +1,7 @@
 package com.java.perde.siparis.durum;
 
 import com.java.perde.siparis.enums.SiparisDurumKodu;
+import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.enums.Yetki;
 
 /**
@@ -15,7 +16,8 @@ public interface SiparisDurumu {
     SiparisDurumKodu kod();
 
     // Siparişin geçebileceği bir sonraki durum. Geçiş yoksa IsKuraliException (400) fırlatır.
-    SiparisDurumu sonraki();
+    // teslimSekli sadece Hazırlanıyor'da kullanılır (montaj mı, dükkandan teslim mi); diğer durumlar bakmaz, null olabilir.
+    SiparisDurumu sonraki(TeslimSekli teslimSekli);
 
     // Bu durumdan bir sonrakine geçirmek için elemanın sahip olması gereken yetki. Patron her zaman geçirebilir.
     // Son durumda (sonraki yoksa) null döner.
@@ -26,14 +28,20 @@ public interface SiparisDurumu {
         return false;
     }
 
-    // Bu durumdayken ölçü girilip düzenlenebilir mi? Varsayılan evet; değiştirilemeyen durum bunu ezer (override).
+    // Bu durumdayken ölçü girilip düzenlenebilir mi? Varsayılan hayır: müşteri fiyatı onayladıktan sonra
+    // ölçü, dolayısıyla fiyat değişmemeli. İzin veren durum bunu ezer (override).
     // "default": arayüzde gövdesi olan metot; sınıflar isterse kendi cevabını verir.
     default boolean olcuDegistirilebilir() {
-        return true;
+        return false;
+    }
+
+    // Siparişin işi bitti mi (teslim ya da iptal)? Biten sipariş ilerletilemez, iptal edilemez ve elemana gösterilmez.
+    default boolean bittiMi() {
+        return false;
     }
 
     // Bu durumdayken siparişe kalem eklenip silinebilir mi? Varsayılan hayır: sadece izin veren durumlar evet der.
-    // (Varsayılanın "hayır" olması bilinçli: Sprint 6'da eklenecek yeni durumlar yanlışlıkla izin vermesin.)
+    // (Varsayılanın "hayır" olması bilinçli: sonradan eklenen durumlar yanlışlıkla izin vermesin.)
     default boolean kalemDegistirilebilir() {
         return false;
     }

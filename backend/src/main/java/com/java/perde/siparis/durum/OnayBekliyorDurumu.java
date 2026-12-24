@@ -1,17 +1,15 @@
 package com.java.perde.siparis.durum;
 
 import com.java.perde.siparis.enums.SiparisDurumKodu;
+import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.enums.Yetki;
 
-/**
- * Müşteri onayı bekleniyor. Şimdilik onaydan sonra doğrudan teslime geçer;
- * aradaki durumlar (üretimde, teslime hazır vb.) Sprint 6'da araya eklenecek.
- */
+/** Müşterinin fiyat onayı bekleniyor. Müşteri vazgeçebilir ya da ölçü düzeltilebilir; onaylayınca üretime geçilir. */
 public class OnayBekliyorDurumu implements SiparisDurumu {
 
     @Override
     public Yetki ilerletmeYetkisi() {
-        return Yetki.TESLIM_VE_MONTAJ; // Şimdilik sonraki durum Teslim Edildi; Sprint 6'da araya durumlar girince MUSTERI_FIYAT_ONAYI olacak
+        return Yetki.MUSTERI_FIYAT_ONAYI; // Müşterinin onayını kaydeden ilerletir
     }
 
     @Override
@@ -20,8 +18,13 @@ public class OnayBekliyorDurumu implements SiparisDurumu {
     }
 
     @Override
-    public SiparisDurumu sonraki() {
-        return new TeslimEdildiDurumu();
+    public boolean olcuDegistirilebilir() {
+        return true;
+    }
+
+    @Override
+    public SiparisDurumu sonraki(TeslimSekli teslimSekli) {
+        return new HazirlaniyorDurumu();
     }
 
 }

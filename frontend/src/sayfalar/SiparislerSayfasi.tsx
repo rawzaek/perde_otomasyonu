@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
-import { DURUMLAR, durumBilgisi, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse } from '../api/siparis.ts'
+import { bittiMi, DURUMLAR, durumBilgisi, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse } from '../api/siparis.ts'
 import { useOturum } from '../oturum/baglam.ts'
 
 // Tarihi kısa Türkçe biçimde yazar (ör. 12 Ara 2026)
@@ -11,20 +11,20 @@ const tarih = (iso: string) =>
 
 /**
  * Dükkanın siparişleri (GET /api/siparisler), en yeni üstte. Durum süzgeci adreste (?durum=...) durur;
- * ana sayfadaki kutucuklar buraya bağlanır. Teslim edilenleri yalnız patron görebilir.
+ * ana sayfadaki kutucuklar buraya bağlanır. Teslim ve iptal edilenleri yalnız patron görebilir.
  */
 export default function SiparislerSayfasi() {
   const { kullanici, yetkiVar } = useOturum()
   const [parametreler, setParametreler] = useSearchParams()
-  // Seçili durum adresten okunur; boşsa 'Aktif' (teslim edilmemiş hepsi)
+  // Seçili durum adresten okunur; boşsa 'Aktif' (teslim ya da iptal edilmemiş hepsi)
   const durum = (parametreler.get('durum') ?? '') as SiparisDurumKodu | ''
   const [arama, setArama] = useState('')
   // Gelen siparişler; ilk yüklemede null
   const [siparisler, setSiparisler] = useState<SiparisOzetResponse[] | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const patron = kullanici?.rol === 'PATRON'
-  // Elemana teslim edilmiş siparişler hiç gösterilmez.
-  const gorunenDurumlar = patron ? DURUMLAR : DURUMLAR.filter((d) => d.kod !== 'TESLIM_EDILDI')
+  // Elemana teslim ya da iptal edilmiş siparişler hiç gösterilmez.
+  const gorunenDurumlar = patron ? DURUMLAR : DURUMLAR.filter((d) => !bittiMi(d.kod))
 
   // Durum ya da arama değişince liste kısa bir beklemeyle yeniden yüklenir
   useEffect(() => {

@@ -1,8 +1,10 @@
 package com.java.perde.siparis.repository;
 
 import com.java.perde.siparis.entity.Siparis;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -13,6 +15,11 @@ public interface SiparisRepository extends JpaRepository<Siparis, Long> {
 
     // Başka dükkanın siparişi bulunamaz (boş döner)
     Optional<Siparis> findByIdAndDukkanId(Long id, Long dukkanId);
+
+    // Aynı sorgu, ama satırı işlem bitene kadar kilitler (SELECT ... FOR UPDATE). Durum değiştirirken kullanılır:
+    // iki kişi aynı anda basarsa ikincisi birincinin bitmesini bekler ve siparişin yeni durumunu görür.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Siparis> findKilitliByIdAndDukkanId(Long id, Long dukkanId);
 
     // Dükkanın bütün siparişleri, en yeni üstte. @EntityGraph: müşteri aynı sorguda birlikte yüklenir;
     // yoksa listede her satır için müşteriyi okumak ayrı bir sorgu olurdu ("N+1" sorunu).

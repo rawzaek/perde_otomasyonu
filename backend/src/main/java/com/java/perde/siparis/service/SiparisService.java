@@ -1,7 +1,9 @@
 package com.java.perde.siparis.service;
 
+import com.java.perde.siparis.dto.request.DurumIlerletRequest;
 import com.java.perde.siparis.dto.request.KalemEkleRequest;
 import com.java.perde.siparis.dto.request.OlcuKaydetRequest;
+import com.java.perde.siparis.dto.request.SiparisIptalRequest;
 import com.java.perde.siparis.dto.request.SiparisOlusturRequest;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
 import com.java.perde.siparis.dto.response.SiparisOzetResponse;
@@ -30,18 +32,23 @@ public interface SiparisService {
     // Kalemi ve ölçülerini siler, ücreti günceller. Son kalem silinemez (400). Durum ve kişi kuralları ekleme ile aynı.
     SiparisResponse kalemSil(Long dukkanId, Long calisanId, boolean patron, Long siparisId, Long kalemId);
 
-    // Dükkanın siparişleri, en yeni üstte. durum/musteriArama boşsa süzülmez. Teslim edilenler varsayılan gizli;
-    // patron teslimEdilenler=true ile görebilir, eleman hiç göremez.
+    // Dükkanın siparişleri, en yeni üstte. durum/musteriArama boşsa süzülmez. Teslim ve iptal edilenler varsayılan gizli;
+    // patron teslimEdilenler=true ile teslim edilenleri, durum süzgeciyle ikisini de görebilir; eleman hiç göremez.
     List<SiparisOzetResponse> listele(Long dukkanId, boolean patron, SiparisDurumKodu durum,
                                       String musteriArama, boolean teslimEdilenler);
 
-    // Sipariş, kalemler ve ölçüler. Başka dükkanınsa ya da (eleman için) teslim edilmişse 404.
+    // Sipariş, kalemler ve ölçüler. Başka dükkanınsa ya da (eleman için) teslim/iptal edilmişse 404.
     SiparisResponse detay(Long dukkanId, boolean patron, Long siparisId);
 
     // Siparişi bir sonraki duruma geçirir. Sipariş bu dükkanın değilse ya da yoksa 404, son durumdaysa 400.
     // Eleman, şu anki durumun istediği yetkiye sahip olmalı (yoksa 403); yetkiler token'daki adlarıyla (ör. "OLCU_GIRME_DUZENLEME").
     // Başarılıysa SiparisDurumuDegisti olayı yayınlanır; calisanId olayda "değiştiren kişi" olarak taşınır.
-    SiparisDurumResponse durumIlerlet(Long dukkanId, Long calisanId, boolean patron, Set<String> yetkiler, Long siparisId);
+    // Siparişin durumu istekteki beklenenDurum değilse (ekran eski kalmışsa) 400.
+    SiparisDurumResponse durumIlerlet(Long dukkanId, Long calisanId, boolean patron, Set<String> yetkiler,
+                                      Long siparisId, DurumIlerletRequest istek);
+
+    // Siparişi gerekçesiyle iptal eder. Teslim edilmiş ya da zaten iptal edilmişse 400. SiparisDurumuDegisti yayınlanır.
+    SiparisDurumResponse iptalEt(Long dukkanId, Long calisanId, Long siparisId, SiparisIptalRequest istek);
 
     // --- Modüller arası kullanım: başka modüllerin servisleri (ör. ödeme) çağırır, entity döner.
     // Çağıran tarafın @Transactional işlemi içinde kullanılmalıdır (LAZY alanlar ancak orada okunur).

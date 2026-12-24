@@ -5,25 +5,50 @@ import type { AdresResponse, Yetki } from './uyelik.ts'
 // Arka uçtaki com.java.perde.siparis DTO'larının karşılıkları.
 
 // Siparişin durumları (arka uçtaki SiparisDurumKodu enum'u)
-export type SiparisDurumKodu = 'TALEP_ALINDI' | 'OLCU_BEKLIYOR' | 'ONAY_BEKLIYOR' | 'TESLIM_EDILDI'
+export type SiparisDurumKodu =
+  | 'TALEP_ALINDI' | 'OLCU_BEKLIYOR' | 'ONAY_BEKLIYOR' | 'HAZIRLANIYOR'
+  | 'MONTAJ_BEKLIYOR' | 'DUKKANDAN_TESLIM_BEKLIYOR' | 'TESLIM_EDILDI' | 'IPTAL_EDILDI'
+// Hazır ürün müşteriye nasıl ulaşacak; Hazırlanıyor durumundan çıkarken seçilir
+export type TeslimSekli = 'MONTAJ' | 'DUKKANDAN_TESLIM'
 // Stor türü: zebrada kumaş iki kat gider. Jaluzide gönderilmez (null).
 export type StorTuru = 'NORMAL' | 'ZEBRA'
 
-/** GET /api/siparisler: patron, sipariş görüntüleme ya da ölçü yetkili eleman. */
-export const SIPARIS_GOREN_YETKILER: Yetki[] = ['SIPARIS_GORUNTULEME', 'OLCU_GIRME_DUZENLEME']
+/** GET /api/siparisler: patron, görüntüleme yetkilisi ve sipariş üzerinde iş yapabilen eleman. */
+export const SIPARIS_GOREN_YETKILER: Yetki[] = [
+  'SIPARIS_GORUNTULEME', 'SIPARIS_OLUSTURMA', 'OLCU_GIRME_DUZENLEME', 'MUSTERI_FIYAT_ONAYI',
+  'URUN_DURUMU_GUNCELLEME', 'TESLIM_VE_MONTAJ', 'SIPARIS_IPTAL',
+]
 
-/** Durumlar sırasıyla; her biri bir sonrakine geçmek için gereken yetkiyi ve düğme yazısını bilir. */
-export const DURUMLAR: { kod: SiparisDurumKodu; ad: string; ilerletYetkisi: Yetki | null; ilerlet: string | null }[] = [
-  { kod: 'TALEP_ALINDI', ad: 'Talep alındı', ilerletYetkisi: 'SIPARIS_OLUSTURMA', ilerlet: 'Ölçüye gönder' },
-  { kod: 'OLCU_BEKLIYOR', ad: 'Ölçü bekliyor', ilerletYetkisi: 'OLCU_GIRME_DUZENLEME', ilerlet: 'Müşteri onayına gönder' },
-  { kod: 'ONAY_BEKLIYOR', ad: 'Onay bekliyor', ilerletYetkisi: 'TESLIM_VE_MONTAJ', ilerlet: 'Teslim edildi olarak işaretle' },
-  { kod: 'TESLIM_EDILDI', ad: 'Teslim edildi', ilerletYetkisi: null, ilerlet: null },
+// Durumu ilerleten bir düğme; teslimSekli yalnız Hazırlanıyor durumundaki iki düğmede dolu
+export type IlerletDugmesi = { yazi: string; teslimSekli?: TeslimSekli }
+
+/** Durumlar sırasıyla; her biri bir sonrakine geçmek için gereken yetkiyi ve düğmelerini bilir. */
+export const DURUMLAR: { kod: SiparisDurumKodu; ad: string; ilerletYetkisi: Yetki | null; ilerlet: IlerletDugmesi[] }[] = [
+  { kod: 'TALEP_ALINDI', ad: 'Talep alındı', ilerletYetkisi: 'SIPARIS_OLUSTURMA', ilerlet: [{ yazi: 'Ölçüye gönder' }] },
+  { kod: 'OLCU_BEKLIYOR', ad: 'Ölçü bekliyor', ilerletYetkisi: 'OLCU_GIRME_DUZENLEME', ilerlet: [{ yazi: 'Müşteri onayına gönder' }] },
+  { kod: 'ONAY_BEKLIYOR', ad: 'Onay bekliyor', ilerletYetkisi: 'MUSTERI_FIYAT_ONAYI', ilerlet: [{ yazi: 'Müşteri fiyatı onayladı' }] },
+  {
+    kod: 'HAZIRLANIYOR', ad: 'Hazırlanıyor', ilerletYetkisi: 'URUN_DURUMU_GUNCELLEME',
+    ilerlet: [
+      { yazi: 'Hazır: montaja gidecek', teslimSekli: 'MONTAJ' },
+      { yazi: 'Hazır: dükkandan alınacak', teslimSekli: 'DUKKANDAN_TESLIM' },
+    ],
+  },
+  { kod: 'MONTAJ_BEKLIYOR', ad: 'Montaj bekliyor', ilerletYetkisi: 'TESLIM_VE_MONTAJ', ilerlet: [{ yazi: 'Montaj yapıldı, teslim edildi' }] },
+  { kod: 'DUKKANDAN_TESLIM_BEKLIYOR', ad: 'Dükkandan teslim bekliyor', ilerletYetkisi: 'TESLIM_VE_MONTAJ', ilerlet: [{ yazi: 'Müşteriye teslim edildi' }] },
+  { kod: 'TESLIM_EDILDI', ad: 'Teslim edildi', ilerletYetkisi: null, ilerlet: [] },
+  { kod: 'IPTAL_EDILDI', ad: 'İptal edildi', ilerletYetkisi: null, ilerlet: [] },
 ]
 // Durum kodundan adını, gereken yetkiyi ve düğme yazısını bulur
 export const durumBilgisi = (kod: SiparisDurumKodu) => DURUMLAR.find((d) => d.kod === kod)!
 
+/** İşi biten siparişler: ilerletilemez, iptal edilemez; elemana gösterilmez. */
+export const bittiMi = (d: SiparisDurumKodu) => d === 'TESLIM_EDILDI' || d === 'IPTAL_EDILDI'
+
 /** Kalem eklenip silinebilen durumlar (TalepAlindi, OlcuBekliyor). */
 export const kalemDegisebilir = (d: SiparisDurumKodu) => d === 'TALEP_ALINDI' || d === 'OLCU_BEKLIYOR'
+/** Ölçü girilebilen durumlar: müşteri fiyatı onaylayınca ölçü kilitlenir. */
+export const olcuDegisebilir = (d: SiparisDurumKodu) => kalemDegisebilir(d) || d === 'ONAY_BEKLIYOR'
 
 // Bir camın ölçüsü (cm). Korniş boy istemez, pile oranı yalnız kumaşlı üründe.
 export type OlcuIstegi = { en: number; boy: number | null; pileOrani: number | null; camAciklamasi: string | null }
@@ -66,6 +91,8 @@ export type SiparisResponse = {
   /** Siparişin adresi; ölçüye giden eleman müşteri kaydını göremese de buradan görür. */
   adres: AdresResponse
   durum: SiparisDurumKodu
+  /** Yalnız iptal edilmiş siparişte dolu. */
+  iptalGerekcesi: string | null
   tahminiUcret: number | null
   olcuyuAlanId: number | null
   olcuyuAlanAdSoyad: string | null
@@ -91,7 +118,7 @@ export type ListeFiltresi = { durum?: SiparisDurumKodu; musteri?: string; teslim
 // Bütün sipariş adreslerinin ortak başı
 const S = '/siparisler'
 
-// GET /api/siparisler — teslim edilenler varsayılan olarak gelmez (yalnız patron isteyebilir).
+// GET /api/siparisler — teslim ve iptal edilenler varsayılan olarak gelmez (yalnız patron isteyebilir).
 export function siparisListele(f: ListeFiltresi = {}) {
   const p = new URLSearchParams()
   if (f.durum) p.set('durum', f.durum)
@@ -112,5 +139,10 @@ export const kalemEkle = (id: number, kalemler: SiparisKalemiIstegi[]) =>
   apiPost<SiparisResponse>(`${S}/${id}/kalemler`, { kalemler })
 // DELETE .../kalemler/{kalemId}: kalemi ve ölçülerini siler (son kalem silinemez)
 export const kalemSil = (id: number, kalemId: number) => apiDelete<SiparisResponse>(`${S}/${id}/kalemler/${kalemId}`)
-// PUT .../durum/ilerlet: siparişi bir sonraki duruma geçirir (gövde yok)
-export const durumIlerlet = (id: number) => apiPut<SiparisDurumResponse>(`${S}/${id}/durum/ilerlet`)
+// PUT .../durum/ilerlet: siparişi bir sonraki duruma geçirir.
+// beklenenDurum: ekranda görünen durum; sipariş bu arada değiştiyse arka uç 400 verir.
+export const durumIlerlet = (id: number, beklenenDurum: SiparisDurumKodu, teslimSekli?: TeslimSekli) =>
+  apiPut<SiparisDurumResponse>(`${S}/${id}/durum/ilerlet`, { beklenenDurum, teslimSekli: teslimSekli ?? null })
+// PUT .../durum/iptal: siparişi gerekçesiyle iptal eder
+export const siparisIptal = (id: number, gerekce: string) =>
+  apiPut<SiparisDurumResponse>(`${S}/${id}/durum/iptal`, { gerekce })
