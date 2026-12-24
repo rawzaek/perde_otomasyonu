@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import Alan from '../bilesenler/Alan.tsx'
+import HataKutusu from '../bilesenler/HataKutusu.tsx'
+import KumasDuvari from '../bilesenler/KumasDuvari.tsx'
 import { useOturum } from '../oturum/baglam.ts'
 
 // Giriş ekranı (POST /api/giris). Başarılı girişten sonra kullanıcı geldiği sayfaya döner.
@@ -34,19 +36,19 @@ export default function GirisSayfasi() {
   }
 
   return (
-    <div className="kart-sayfa">
-      <form className="kart" onSubmit={gonder}>
+    <KumasDuvari>
+      <form className="form" onSubmit={gonder}>
         <h1>Giriş yap</h1>
         <Alan etiket="E-posta" name="eposta" type="email" autoComplete="email" required />
         <Alan etiket="Şifre" name="sifre" type="password" autoComplete="current-password" required />
-        {hata && <p className="hata">{hata}</p>}
-        <button type="submit" disabled={gonderiliyor}>
+        <HataKutusu mesaj={hata} />
+        <button type="submit" className="dugme ana" disabled={gonderiliyor}>
           {gonderiliyor ? 'Giriş yapılıyor…' : 'Giriş yap'}
         </button>
-        <p className="alt-not">
+        <p className="soluk">
           Hesabınız yok mu? <Link to="/kayit">Kaydolun</Link>
         </p>
       </form>
-    </div>
+    </KumasDuvari>
   )
 }

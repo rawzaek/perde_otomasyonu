@@ -11,6 +11,7 @@ public record StorJaluziModeliResponse(
         Long tedarikciId,
         String tedarikciAd,
         Long urunTuruId,
-        String urunTuruAd
+        String urunTuruAd,
+        boolean gorselVar // Fotoğrafı yüklenmiş mi
 ) {
 }

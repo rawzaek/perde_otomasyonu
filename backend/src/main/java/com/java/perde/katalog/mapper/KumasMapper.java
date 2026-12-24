@@ -26,14 +26,15 @@ public class KumasMapper {
         kumas.setTedarikci(tedarikci);
     }
 
-    public KumasResponse cevabaCevir(Kumas kumas) {
+    public KumasResponse cevabaCevir(Kumas kumas, boolean gorselVar) {
         return new KumasResponse(
                 kumas.getId(),
                 kumas.getKod(),
                 kumas.getAd(),
                 kumas.getFiyat(),
                 kumas.getTedarikci().getId(),
-                kumas.getTedarikci().getAd()
+                kumas.getTedarikci().getAd(),
+                gorselVar
         );
     }
 

@@ -10,6 +10,8 @@ import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -58,6 +60,18 @@ public class GlobalHataYakalayici {
     @ExceptionHandler
     public ResponseEntity<HataCevabi> okunamayanGovde(HttpMessageNotReadableException hata){
         return hataCevabi(HttpStatus.BAD_REQUEST, "İstek gövdesi okunamadı ya da geçersiz bir değer içeriyor");
+    }
+
+    // Dosya application.properties'teki sınırı aştığında.
+    @ExceptionHandler
+    public ResponseEntity<HataCevabi> dosyaCokBuyuk(MaxUploadSizeExceededException hata){
+        return hataCevabi(HttpStatus.CONTENT_TOO_LARGE, "Dosya çok büyük, en fazla 2 MB olabilir");
+    }
+
+    // Beklenen dosyalardan biri istekte yoksa.
+    @ExceptionHandler
+    public ResponseEntity<HataCevabi> eksikDosya(MissingServletRequestPartException hata){
+        return hataCevabi(HttpStatus.BAD_REQUEST, "İstekte eksik dosya var: " + hata.getRequestPartName());
     }
 
     // @PreAuthorize kuralı sağlanmadığında fırlatılır. Aşağıdaki genel yakalayıcı bunu 500'e çevirmesin diye ayrıca yakalanır.

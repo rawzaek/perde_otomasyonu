@@ -1,4 +1,4 @@
-import type { KatalogSecim, UrunAilesi } from '../api/katalog.ts'
+import type { KatalogSecim, SecimKalemi, UrunAilesi, UrunTuru } from '../api/katalog.ts'
 import type { OlcuIstegi, SiparisKalemiIstegi, StorTuru } from '../api/siparis.ts'
 
 // Sipariş formlarının taslak verisi.
@@ -50,3 +50,21 @@ export function kalemIstegi(k: KalemTaslagi, secim: KatalogSecim): SiparisKalemi
   }
 }
 
+/** Ürün türünün ailesine göre seçilecek katalog listesi. */
+export function katalogListesi(secim: KatalogSecim, urunTuru: UrunTuru | undefined): SecimKalemi[] {
+  if (!urunTuru) return []
+  if (urunTuru.aile === 'KUMASLI') return secim.kumaslar
+  if (urunTuru.aile === 'METRELIK') return secim.kornisModelleri
+  if (urunTuru.aile === 'MEKANIZMALI') return secim.storJaluziModelleri.filter((m) => m.urunTuruId === urunTuru.id)
+  return []
+}
+
+/**
+ * Taslaktaki ölçülere göre gereken kumaş metresi (en × pile, metre olarak). Yalnız kumaşlı üründe
+ * anlamlıdır; eksik ya da hatalı ölçü varsa null döner. Fiyatı ve kesin metreyi arka uç hesaplar.
+ */
+export function gerekenKumas(k: KalemTaslagi, aile: UrunAilesi | undefined): number | null {
+  if (aile !== 'KUMASLI' || k.olculer.length === 0) return null
+  const toplam = k.olculer.reduce((t, o) => t + ((sayi(o.en) ?? NaN) / 100) * (sayi(o.pileOrani) ?? NaN), 0)
+  return Number.isFinite(toplam) ? toplam : null
+}

@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { ApiHatasi, hataMesaji } from '../api/istemci.ts'
 import { terziDukkanaBaglan, type DukkanaBaglanmaResponse } from '../api/uyelik.ts'
 import Alan from '../bilesenler/Alan.tsx'
+import HataKutusu from '../bilesenler/HataKutusu.tsx'
 
 /**
  * Terzi, patronun verdiği terzi koduyla bir dükkana bağlanır (POST /api/terzi/dukkan-ekle).
- * Arka uçta terzinin dükkanlarını listeleyen uç yok; yalnız bu ekranda eklenenler gösterilir.
+ * Burada yalnız yeni eklenenler gösterilir; bağlı dükkanların tümü "Fiyat listem" ekranındadır.
  */
 export default function DukkanEkleSayfasi() {
   const [eklenenler, setEklenenler] = useState<DukkanaBaglanmaResponse[]>([])
@@ -38,19 +40,27 @@ export default function DukkanEkleSayfasi() {
 
   return (
     <section>
-      <h1>Dükkan ekle</h1>
-      <form className="kart" onSubmit={gonder}>
-        <Alan etiket="Terzi kodu" name="kod" autoCapitalize="characters" maxLength={20} className="kod"
+      <div className="sayfa-basligi">
+        <div>
+          <h1>Dükkan ekle</h1>
+          <p>Birlikte çalışacağınız dükkanın patronundan aldığınız terzi kodunu yazın.</p>
+        </div>
+      </div>
+      <form className="form-kutusu dar" onSubmit={gonder}>
+        <Alan etiket="Terzi kodu" name="kod" autoCapitalize="characters" maxLength={20} className="kod-girdisi"
           placeholder="ör. K7MPX2QA" required hata={alanHatasi} />
-        {hata && <p className="hata">{hata}</p>}
-        <button type="submit" disabled={gonderiliyor}>
-          {gonderiliyor ? 'Bağlanılıyor…' : 'Dükkana bağlan'}
-        </button>
+        <HataKutusu mesaj={hata} />
+        <div className="dugmeler">
+          <button type="submit" className="dugme ana" disabled={gonderiliyor}>
+            {gonderiliyor ? 'Bağlanılıyor…' : 'Dükkana bağlan'}
+          </button>
+        </div>
       </form>
       {/* Bu oturumda bağlanılan dükkanlar */}
       {eklenenler.map((d) => (
-        <p key={d.dukkanId} className="basari">
+        <p key={d.dukkanId} className="bildirim basari" role="status">
           {d.dukkanAd} dükkanına bağlandınız.
+          <Link to="/fiyat-listem" className="dugme kucuk">Fiyat listemi aç</Link>
         </p>
       ))}
     </section>

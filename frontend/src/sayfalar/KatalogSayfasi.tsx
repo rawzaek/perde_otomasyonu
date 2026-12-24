@@ -6,18 +6,20 @@ import {
   type DahiliFiyatKalemi, type HesapBirimi, type KarBirimi, type KarKurali, type KornisTipi, type Kumas,
   type StorJaluziModeli, type Tedarikci, type UrunAilesi, type UrunTuru,
 } from '../api/katalog.ts'
-import KayitYoneticisi, { type AlanTanimi } from '../bilesenler/KayitYoneticisi.tsx'
+import HataKutusu from '../bilesenler/HataKutusu.tsx'
+import KayitYoneticisi, { type AlanTanimi, type OrnekTanimi } from '../bilesenler/KayitYoneticisi.tsx'
+import { ornekAdi } from '../bilesenler/kumasGorunumu.ts'
 
 // Katalogdaki bölümler (her biri ayrı bir arka uç kaynağı)
 type Sekme = 'tedarikci' | 'urunTuru' | 'kumas' | 'kornisModeli' | 'storJaluzi' | 'kornisTipi' | 'dahili' | 'kar'
 
-// Üstteki bölümlü sekmelerin sırası ve adları
+// Üstteki sekmelerin sırası ve adları
 const SEKMELER: { deger: Sekme; ad: string }[] = [
+  { deger: 'kumas', ad: 'Kumaşlar' },
+  { deger: 'storJaluzi', ad: 'Stor / jaluzi' },
+  { deger: 'kornisModeli', ad: 'Korniş modelleri' },
   { deger: 'tedarikci', ad: 'Tedarikçiler' },
   { deger: 'urunTuru', ad: 'Ürün türleri' },
-  { deger: 'kumas', ad: 'Kumaşlar' },
-  { deger: 'kornisModeli', ad: 'Korniş modelleri' },
-  { deger: 'storJaluzi', ad: 'Stor / jaluzi' },
   { deger: 'kornisTipi', ad: 'Korniş tipleri' },
   { deger: 'dahili', ad: 'Dahili fiyatlar' },
   { deger: 'kar', ad: 'Kâr kuralları' },
@@ -30,7 +32,7 @@ const secenekler = <K extends string>(adlar: Record<K, string>) =>
 // Kod + ad + fiyat + tedarikçi: kumaş, korniş modeli ve stor/jaluzi modelinde ortak alanlar.
 const modelAlanlari = (tedarikciSecenekleri: { deger: string; ad: string }[], fiyatEtiketi: string): AlanTanimi[] => [
   { ad: 'kod', etiket: 'Kod', tur: 'metin', zorunlu: true },
-  { ad: 'ad', etiket: 'Ad', tur: 'metin', zorunlu: true },
+  { ad: 'ad', etiket: 'Ad', tur: 'metin', zorunlu: true, ipucu: 'Adındaki renk ve dokuma örneği çizer (ör. Kadife Bordo).' },
   { ad: 'fiyat', etiket: fiyatEtiketi, tur: 'sayi', zorunlu: true, ipucu: 'Alış fiyatı (TL).' },
   { ad: 'tedarikciId', etiket: 'Tedarikçi', tur: 'secim', zorunlu: true, secenekler: tedarikciSecenekleri },
 ]
@@ -38,21 +40,40 @@ const modelAlanlari = (tedarikciSecenekleri: { deger: string; ad: string }[], fi
 // Düzenlenecek kaydı form değerlerine (metin) çevirir
 const modelFormu = (k: Kumas) => ({ kod: k.kod, ad: k.ad, fiyat: String(k.fiyat), tedarikciId: String(k.tedarikciId) })
 
-// Listede bir kumaş/model satırı: ad, kod, fiyat ve tedarikçi
+// Kumaş/model kartının yazıları: ad, fiyat, kod ve tedarikçi
 const modelSatiri = (k: Kumas, birim: string) => (
   <>
-    <strong>{k.ad} <span className="kod">({k.kod})</span></strong>
-    <small>{tl(k.fiyat)} / {birim} · {k.tedarikciAd}</small>
+    <span className="kart-basligi"><strong>{k.ad}</strong><strong>{tl(k.fiyat)}</strong></span>
+    <small>{k.kod}, {birim}<br />{k.tedarikciAd}</small>
   </>
 )
+
+// Stor, jaluzi ve kornişte fotoğraf kutusunun altındaki çekim ipucu
+const MODEL_IPUCU = 'Deseni ve rengi belli olsun; gün ışığında, flaşsız çekin.'
+
+// Kumaşlı kartların örnek ve arama tanımları; türleri sabit olduğundan sayfanın dışında durur
+const KUMAS_ORNEGI: OrnekTanimi<Kumas> = {
+  kayittan: (k) => k.ad,
+  formdan: (veri) => veri.ad ?? '',
+  aramaMetni: (k) => `${k.ad} ${k.kod}`,
+  fotograf: { bolum: 'kumaslar', ipucu: 'Kumaşı düz serin; gün ışığında, flaşsız ve yakından çekin.' },
+}
+const KORNIS_ORNEGI: OrnekTanimi<Kumas> = {
+  ...KUMAS_ORNEGI,
+  fotograf: { bolum: 'kornis-modelleri', ipucu: MODEL_IPUCU },
+  kayittan: (k) => ornekAdi(k.ad, 'Korniş'),
+  formdan: (veri) => ornekAdi(veri.ad ?? '', 'Korniş'),
+}
 
 /** Patronun katalog yönetimi. Tüm uçlar /api/katalog altında, dükkan token'dan okunur. */
 export default function KatalogSayfasi() {
   // Açık olan sekme
-  const [sekme, setSekme] = useState<Sekme>('tedarikci')
+  const [sekme, setSekme] = useState<Sekme>('kumas')
   // Seçim kutularında kullanılan listeler (tedarikçi ve ürün türü)
   const [tedarikciListesi, setTedarikciListesi] = useState<Tedarikci[]>([])
   const [urunTuruListesi, setUrunTuruListesi] = useState<UrunTuru[]>([])
+  // Liste gelmeden "önce tedarikçi ekleyin" uyarısı gösterilmesin diye
+  const [seceneklerHazir, setSeceneklerHazir] = useState(false)
   const [hata, setHata] = useState<string | null>(null)
 
   // Seçim kutularında kullanılan tedarikçi ve ürün türü listeleri.
@@ -61,6 +82,7 @@ export default function KatalogSayfasi() {
       .then(([t, u]) => {
         setTedarikciListesi(t)
         setUrunTuruListesi(u)
+        setSeceneklerHazir(true)
       })
       .catch((e) => setHata(hataMesaji(e, 'Katalog yüklenemedi.')))
   }, [])
@@ -77,25 +99,25 @@ export default function KatalogSayfasi() {
     .map((u) => ({ deger: String(u.id), ad: u.ad }))
 
   // Tedarikçisi olmayan dükkan kumaş/model ekleyemez; kullanıcı uyarılır
-  const tedarikciGerekli = ['kumas', 'kornisModeli', 'storJaluzi'].includes(sekme) && tedarikciListesi.length === 0
+  const tedarikciGerekli = seceneklerHazir &&
+    ['kumas', 'kornisModeli', 'storJaluzi'].includes(sekme) && tedarikciListesi.length === 0
 
   return (
     <section>
-      <h1>Katalog</h1>
-      {/* Bölüm sekmeleri (iOS bölümlü denetim görünümü) */}
-      <div className="sekmeler" role="tablist">
+      <div className="sayfa-basligi"><h1>Katalog</h1></div>
+      {/* Bölüm sekmeleri; sığmazsa yana kaydırılır */}
+      <div className="sekmeler" role="group" aria-label="Katalog bölümü">
         {SEKMELER.map((s) => (
-          <button key={s.deger} type="button" role="tab" aria-selected={sekme === s.deger}
-            className={sekme === s.deger ? 'sekme secili' : 'sekme'} onClick={() => setSekme(s.deger)}>
+          <button key={s.deger} type="button" aria-pressed={sekme === s.deger} onClick={() => setSekme(s.deger)}>
             {s.ad}
           </button>
         ))}
       </div>
 
-      {hata && <p className="hata">{hata}</p>}
-      {tedarikciGerekli && <p className="uyari">Önce "Tedarikçiler" sekmesinden en az bir tedarikçi ekleyin.</p>}
-      {sekme === 'storJaluzi' && mekanizmaliTurler.length === 0 && (
-        <p className="uyari">Stor/jaluzi modeli için önce ailesi "Mekanizmalı" olan bir ürün türü ekleyin.</p>
+      <HataKutusu mesaj={hata} />
+      {tedarikciGerekli && <p className="bildirim uyari">Önce “Tedarikçiler” bölümünden en az bir tedarikçi ekleyin.</p>}
+      {sekme === 'storJaluzi' && seceneklerHazir && mekanizmaliTurler.length === 0 && (
+        <p className="bildirim uyari">Stor/jaluzi modeli için önce ailesi “Mekanizmalı” olan bir ürün türü ekleyin.</p>
       )}
 
       {/* Her sekme aynı KayitYoneticisi bileşenini kendi alanlarıyla kullanır */}
@@ -131,33 +153,44 @@ export default function KatalogSayfasi() {
 
       {sekme === 'kumas' && (
         <KayitYoneticisi<Kumas>
+          key="kumas"
           yeniEtiketi="Kumaş ekle"
+          ornekli={KUMAS_ORNEGI}
           alanlar={modelAlanlari(tedarikciSecenekleri, 'Metre fiyatı')}
           bosKayit={{ kod: '', ad: '', fiyat: '', tedarikciId: '' }}
           yukle={kumaslar.listele}
           ekle={kumaslar.ekle}
           guncelle={kumaslar.guncelle}
           formaCevir={modelFormu}
-          satir={(k) => modelSatiri(k, 'metre')}
+          satir={(k) => modelSatiri(k, 'metre fiyatı')}
         />
       )}
 
       {sekme === 'kornisModeli' && (
         <KayitYoneticisi<Kumas>
+          key="kornisModeli"
           yeniEtiketi="Korniş modeli ekle"
+          ornekli={KORNIS_ORNEGI}
           alanlar={modelAlanlari(tedarikciSecenekleri, 'Metre fiyatı')}
           bosKayit={{ kod: '', ad: '', fiyat: '', tedarikciId: '' }}
           yukle={kornisModelleri.listele}
           ekle={kornisModelleri.ekle}
           guncelle={kornisModelleri.guncelle}
           formaCevir={modelFormu}
-          satir={(k) => modelSatiri(k, 'metre')}
+          satir={(k) => modelSatiri(k, 'metre fiyatı')}
         />
       )}
 
       {sekme === 'storJaluzi' && (
         <KayitYoneticisi<StorJaluziModeli>
+          key="storJaluzi"
           yeniEtiketi="Stor / jaluzi modeli ekle"
+          ornekli={{
+            kayittan: (m) => ornekAdi(m.ad, m.urunTuruAd),
+            formdan: (veri) => ornekAdi(veri.ad ?? '', urunTuruListesi.find((u) => String(u.id) === veri.urunTuruId)?.ad ?? ''),
+            aramaMetni: (m) => `${m.ad} ${m.kod}`,
+            fotograf: { bolum: 'stor-jaluzi-modelleri', ipucu: MODEL_IPUCU },
+          }}
           alanlar={[
             ...modelAlanlari(tedarikciSecenekleri, 'Fiyat'),
             { ad: 'urunTuruId', etiket: 'Ürün türü', tur: 'secim', zorunlu: true, secenekler: mekanizmaliTurler },
@@ -167,12 +200,7 @@ export default function KatalogSayfasi() {
           ekle={storJaluziModelleri.ekle}
           guncelle={storJaluziModelleri.guncelle}
           formaCevir={(m) => ({ ...modelFormu(m), urunTuruId: String(m.urunTuruId) })}
-          satir={(m) => (
-            <>
-              <strong>{m.ad} <span className="kod">({m.kod})</span></strong>
-              <small>{m.urunTuruAd} · {tl(m.fiyat)} · {m.tedarikciAd}</small>
-            </>
-          )}
+          satir={(m) => modelSatiri(m, m.urunTuruAd)}
         />
       )}
 
@@ -188,8 +216,8 @@ export default function KatalogSayfasi() {
           ekle={kornisTipleri.ekle}
           satir={(t) => (
             <>
-              <strong>{t.ad} {t.hazirMi && <span className="rozet">hazır</span>}</strong>
-              <small className="kod">{t.kod}</small>
+              <strong>{t.ad} {t.hazirMi && <span className="rozet">Hazır</span>}</strong>
+              <small>{t.kod}</small>
             </>
           )}
         />

@@ -6,12 +6,14 @@ import OturumSaglayici from './oturum/OturumSaglayici.tsx'
 import AnaSayfa from './sayfalar/AnaSayfa.tsx'
 import DavetKoduSayfasi from './sayfalar/DavetKoduSayfasi.tsx'
 import DukkanEkleSayfasi from './sayfalar/DukkanEkleSayfasi.tsx'
+import FiyatListemSayfasi from './sayfalar/FiyatListemSayfasi.tsx'
 import GirisSayfasi from './sayfalar/GirisSayfasi.tsx'
 import KatalogSayfasi from './sayfalar/KatalogSayfasi.tsx'
 import KayitSayfasi from './sayfalar/KayitSayfasi.tsx'
 import MusteriSayfasi from './sayfalar/MusteriSayfasi.tsx'
 import SiparisDetaySayfasi from './sayfalar/SiparisDetaySayfasi.tsx'
 import SiparislerSayfasi from './sayfalar/SiparislerSayfasi.tsx'
+import TerzilerSayfasi from './sayfalar/TerzilerSayfasi.tsx'
 import YeniSiparisSayfasi from './sayfalar/YeniSiparisSayfasi.tsx'
 
 // Rol ve yetki kuralları arka uçtaki @PreAuthorize kurallarıyla aynıdır.
@@ -49,9 +51,11 @@ export default function App() {
                 {/* Yalnız patronun ekranları */}
                 <Route path="katalog" element={<KatalogSayfasi />} />
                 <Route path="davet" element={<DavetKoduSayfasi />} />
+                <Route path="terziler" element={<TerzilerSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['TERZI']} />}>
-                {/* Yalnız terzinin ekranı */}
+                {/* Yalnız terzinin ekranları */}
+                <Route path="fiyat-listem" element={<FiyatListemSayfasi />} />
                 <Route path="dukkan-ekle" element={<DukkanEkleSayfasi />} />
               </Route>
               {/* Bilinmeyen adresler ana sayfaya döner */}

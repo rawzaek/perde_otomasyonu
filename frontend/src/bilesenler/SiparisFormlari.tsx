@@ -1,25 +1,25 @@
-import type { KatalogSecim, SecimKalemi, UrunAilesi, UrunTuru } from '../api/katalog.ts'
+import { useId } from 'react'
+import type { GorselBolumu, KatalogSecim, UrunAilesi, UrunTuru } from '../api/katalog.ts'
 import type { StorTuru } from '../api/siparis.ts'
-import { BOS_OLCU, odaListesi, type KalemTaslagi, type OlcuTaslagi } from './siparisTaslak.ts'
+import KatalogFotografi from './KatalogFotografi.tsx'
+import KumasOrnegi from './KumasOrnegi.tsx'
+import { ornekAdi } from './kumasGorunumu.ts'
+import Simge from './Simge.tsx'
+import { BOS_OLCU, katalogListesi, odaListesi, type KalemTaslagi, type OlcuTaslagi } from './siparisTaslak.ts'
 
 // Sipariş oluşturma, kalem ekleme ve ölçü girişinde ortak kullanılan form parçaları.
 
-/** Ürün türünün ailesine göre seçilecek katalog listesi. */
-function katalogListesi(secim: KatalogSecim, urunTuru: UrunTuru | undefined): SecimKalemi[] {
-  if (!urunTuru) return []
-  if (urunTuru.aile === 'KUMASLI') return secim.kumaslar
-  if (urunTuru.aile === 'METRELIK') return secim.kornisModelleri
-  if (urunTuru.aile === 'MEKANIZMALI') return secim.storJaluziModelleri.filter((m) => m.urunTuruId === urunTuru.id)
-  return []
-}
-
-// İkinci seçim kutusunun etiketi ailesine göre değişir
+// Kumaş/model seçiminin başlığı ürün ailesine göre değişir
 const KATALOG_ETIKETI: Record<UrunAilesi, string> = {
   KUMASLI: 'Kumaş',
   MEKANIZMALI: 'Model',
   METRELIK: 'Korniş modeli',
   TADILAT: 'Kalem',
 }
+
+// Seçilecek kaydın fotoğrafının arka uçta hangi bölümde olduğu (bkz. katalogListesi)
+const gorselBolumu = (aile: UrunAilesi): GorselBolumu =>
+  aile === 'METRELIK' ? 'kornis-modelleri' : aile === 'MEKANIZMALI' ? 'stor-jaluzi-modelleri' : 'kumaslar'
 
 // Ürün türünün adında "stor" geçiyorsa normal stor, geçmiyorsa jaluzi önerilir; kullanıcı değiştirebilir.
 const onerilenStorTuru = (u: UrunTuru): '' | StorTuru =>
@@ -44,38 +44,55 @@ export function KalemFormu(p: {
   // Sipariş alınabilen aileler (tadilat henüz arka uçta yok).
   const turler = secim.urunTurleri.filter((u) => u.aile !== 'TADILAT')
 
+  // Sayfada birden çok kalem formu olabildiği için seçim kutularının grup adı her formda farklıdır
+  const grupAdi = useId()
+
+  // Ürün türü değişince önceki kumaş/model seçimi geçersiz olur; stor türü yeniden önerilir
+  function urunTuruSec(u: UrunTuru) {
+    guncelle({ urunTuruId: String(u.id), katalogKalemiId: '', storTuru: onerilenStorTuru(u) })
+  }
+
   return (
-    <fieldset className="ayar-grubu">
+    <fieldset className="siparis-bolumu">
       <legend>{p.baslik}</legend>
-      <div className="iki-sutun">
-        <div className="alan">
-          <label>
-            Ürün türü
-            <select required value={k.urunTuruId}
-              onChange={(e) => {
-                // Ürün türü değişince önceki kumaş/model seçimi geçersiz olur; stor türü yeniden önerilir
-                const u = secim.urunTurleri.find((x) => String(x.id) === e.target.value)
-                guncelle({ urunTuruId: e.target.value, katalogKalemiId: '', storTuru: u ? onerilenStorTuru(u) : '' })
-              }}>
-              <option value="">Seçin</option>
-              {turler.map((u) => <option key={u.id} value={u.id}>{u.ad}</option>)}
-            </select>
-          </label>
+
+      <fieldset>
+        <legend className="alan-etiketi">Ürün türü</legend>
+        <div className="secim-dugmeleri">
+          {turler.map((u) => (
+            <label key={u.id}>
+              <input type="radio" required name={`${grupAdi}-tur`} checked={k.urunTuruId === String(u.id)}
+                onChange={() => urunTuruSec(u)} />
+              <span>{u.ad}</span>
+            </label>
+          ))}
         </div>
-        <div className="alan">
-          <label>
-            {urunTuru ? KATALOG_ETIKETI[urunTuru.aile] : 'Kumaş / model'}
-            <select required value={k.katalogKalemiId} disabled={!urunTuru}
-              onChange={(e) => guncelle({ katalogKalemiId: e.target.value })}>
-              <option value="">Seçin</option>
-              {liste.map((m) => <option key={m.id} value={m.id}>{m.ad} ({m.kod})</option>)}
-            </select>
-          </label>
-          {urunTuru && liste.length === 0 && (
+        {turler.length === 0 && <small className="alan-hatasi">Katalogda ürün türü yok.</small>}
+      </fieldset>
+
+      {/* Kumaş ya da model, örneğine bakılarak seçilir */}
+      {urunTuru && (
+        <fieldset>
+          <legend className="alan-etiketi">{KATALOG_ETIKETI[urunTuru.aile]}</legend>
+          {liste.length === 0 ? (
             <small className="alan-hatasi">Bu ürün türü için katalogda kayıt yok.</small>
+          ) : (
+            <div className="kumas-secici">
+              {liste.map((m) => (
+                <label key={m.id}>
+                  <input type="radio" required name={`${grupAdi}-kumas`} checked={k.katalogKalemiId === String(m.id)}
+                    onChange={() => guncelle({ katalogKalemiId: String(m.id) })} />
+                  {m.gorselVar
+                    ? <KatalogFotografi bolum={gorselBolumu(urunTuru.aile)} id={m.id} ad={ornekAdi(m.ad, urunTuru.ad)} />
+                    : <KumasOrnegi ad={ornekAdi(m.ad, urunTuru.ad)} />}
+                  <span className="secildi-isareti"><Simge ad="onay" /></span>
+                  <span className="kumas-adi">{m.ad} <small>{m.kod}</small></span>
+                </label>
+              ))}
+            </div>
           )}
-        </div>
-      </div>
+        </fieldset>
+      )}
 
       {/* Mekanizmalı ailede stor mu jaluzi mi; fiyat hesabı buna göre değişir */}
       {urunTuru?.aile === 'MEKANIZMALI' && (
@@ -98,19 +115,24 @@ export function KalemFormu(p: {
           <input required value={k.odalar} maxLength={500} placeholder="Salon, Yatak odası"
             onChange={(e) => guncelle({ odalar: e.target.value, olculer: odaListesi(e.target.value).length > 1 ? [] : k.olculer })} />
         </label>
-        <small className="bilgi">Virgülle ayırın; her oda için ayrı kalem açılır.</small>
+        <small className="soluk">Virgülle ayırın; her oda için ayrı kalem açılır.</small>
       </div>
 
       {/* Tek odada tahmini ölçü girilebilir; çok odada bilgi notu gösterilir */}
       {tekOda ? (
         <OlcuSatirlari aile={urunTuru?.aile} olculer={k.olculer} degistir={(olculer) => guncelle({ olculer })}
-          bosMetni="Tahmini ölçü isteğe bağlı; girilirse fiyat hemen hesaplanır." />
+          bosMetni="Tahmini ölçü isteğe bağlı; girilirse sipariş kaydedilince fiyat hesaplanır." />
       ) : (
-        <small className="bilgi">Birden çok oda seçildiğinde ölçüler her odanın kalemine sonradan girilir.</small>
+        <small className="soluk">Birden çok oda seçildiğinde ölçüler her odanın kalemine sonradan girilir.</small>
       )}
 
       {p.cikar && (
-        <button type="button" className="ikincil" onClick={p.cikar}>Bu kalemi çıkar</button>
+        <div className="dugmeler">
+          <button type="button" className="dugme kucuk tehlike" onClick={p.cikar}>
+            <Simge ad="cop" />
+            Bu kalemi çıkar
+          </button>
+        </div>
       )}
     </fieldset>
   )
@@ -131,7 +153,7 @@ export function OlcuSatirlari(p: {
 
   return (
     <div className="olculer">
-      {olculer.length === 0 && p.bosMetni && <small className="bilgi">{p.bosMetni}</small>}
+      {olculer.length === 0 && p.bosMetni && <small className="soluk">{p.bosMetni}</small>}
       {olculer.map((o, i) => (
         <div key={i} className="olcu-satiri">
           <OlcuGirdisi etiket="En (cm)" deger={o.en} zorunlu degistir={(d) => satirDegistir(i, { en: d })} />
@@ -152,16 +174,19 @@ export function OlcuSatirlari(p: {
           </div>
           {/* Evde ölçü girişinde en az bir satır kalmalı (enAzBir) */}
           {(!p.enAzBir || olculer.length > 1) && (
-            <button type="button" className="baglanti-dugme" aria-label={`${i + 1}. ölçüyü sil`}
+            <button type="button" className="simge-dugmesi" aria-label={`${i + 1}. ölçüyü sil`}
               onClick={() => p.degistir(olculer.filter((_, j) => j !== i))}>
-              Sil
+              <Simge ad="cop" />
             </button>
           )}
         </div>
       ))}
-      <button type="button" className="ikincil" onClick={() => p.degistir([...olculer, { ...BOS_OLCU }])}>
-        + Cam / ölçü ekle
-      </button>
+      <div className="dugmeler">
+        <button type="button" className="dugme kucuk" onClick={() => p.degistir([...olculer, { ...BOS_OLCU }])}>
+          <Simge ad="arti" />
+          Cam / ölçü ekle
+        </button>
+      </div>
     </div>
   )
 }

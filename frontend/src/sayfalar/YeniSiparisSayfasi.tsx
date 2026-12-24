@@ -4,8 +4,14 @@ import { alanHatalariListesi, hataMesaji } from '../api/istemci.ts'
 import { katalogSecim, type KatalogSecim } from '../api/katalog.ts'
 import { siparisOlustur } from '../api/siparis.ts'
 import { musteriListele, type MusteriResponse } from '../api/uyelik.ts'
+import HataKutusu from '../bilesenler/HataKutusu.tsx'
+import KumasOrnegi from '../bilesenler/KumasOrnegi.tsx'
+import { ornekAdi } from '../bilesenler/kumasGorunumu.ts'
+import Simge from '../bilesenler/Simge.tsx'
 import { KalemFormu } from '../bilesenler/SiparisFormlari.tsx'
-import { BOS_KALEM, kalemIstegi, type KalemTaslagi } from '../bilesenler/siparisTaslak.ts'
+import {
+  BOS_KALEM, gerekenKumas, kalemIstegi, katalogListesi, type KalemTaslagi,
+} from '../bilesenler/siparisTaslak.ts'
 
 /**
  * Yeni sipariş (POST /api/siparisler): müşteri ve adresi seç, kalemleri ekle.
@@ -71,76 +77,109 @@ export default function YeniSiparisSayfasi() {
 
   return (
     <section>
-      <p className="geri"><Link to="/siparisler">← Siparişler</Link></p>
-      <h1>Yeni sipariş</h1>
+      <Link to="/siparisler" className="geri"><Simge ad="solOk" />Siparişler</Link>
+      <div className="sayfa-basligi"><h1>Yeni sipariş</h1></div>
 
-      <form className="kart genis-kart" onSubmit={gonder}>
-        {/* Müşteri seçimi: arama, müşteri ve adres */}
-        <fieldset className="ayar-grubu">
-          <legend>Müşteri</legend>
-          <div className="alan">
-            <label>
-              Ara
-              <input type="search" value={arama} placeholder="Ad ya da soyad"
-                onChange={(e) => setArama(e.target.value)} />
-            </label>
-          </div>
-          <div className="alan">
-            <label>
-              Müşteri
-              <select required value={musteriId} onChange={(e) => { setMusteriId(e.target.value); setAdresId('') }}>
-                <option value="">Seçin</option>
-                {musteriler.map((m) => (
-                  <option key={m.id} value={m.id}>{m.gorunenAd} · {m.telefon}</option>
-                ))}
-              </select>
-            </label>
-            <small className="bilgi">
-              Listede yoksa önce <Link to="/musteri">müşteriyi kaydedin</Link>.
-            </small>
-          </div>
-          {musteri && (
-            <div className="alan">
-              <label>
-                Adres
-                <select required value={seciliAdres} onChange={(e) => setAdresId(e.target.value)}>
-                  <option value="">Seçin</option>
-                  {musteri.adresler.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.baslik ? `${a.baslik}: ` : ''}{a.mahalle ? `${a.mahalle}, ` : ''}{a.ilce}/{a.il}
-                    </option>
-                  ))}
-                </select>
-              </label>
+      <form className="ozetli-duzen" onSubmit={gonder}>
+        <div>
+          {/* Müşteri seçimi: arama, müşteri ve adres */}
+          <fieldset className="siparis-bolumu">
+            <legend>Müşteri</legend>
+            <div className="iki-sutun">
+              <div className="alan">
+                <label>
+                  Müşteri ara
+                  <input type="search" value={arama} placeholder="Ad ya da soyad"
+                    onChange={(e) => setArama(e.target.value)} />
+                </label>
+              </div>
+              <div className="alan">
+                <label>
+                  Müşteri
+                  <select required value={musteriId} onChange={(e) => { setMusteriId(e.target.value); setAdresId('') }}>
+                    <option value="">Seçin</option>
+                    {musteriler.map((m) => (
+                      <option key={m.id} value={m.id}>{m.gorunenAd}, {m.telefon}</option>
+                    ))}
+                  </select>
+                </label>
+                <small className="soluk">
+                  Listede yoksa önce <Link to="/musteri?yeni=1">müşteriyi kaydedin</Link>.
+                </small>
+              </div>
             </div>
+            {musteri && (
+              <div className="alan">
+                <label>
+                  Adres
+                  <select required value={seciliAdres} onChange={(e) => setAdresId(e.target.value)}>
+                    <option value="">Seçin</option>
+                    {musteri.adresler.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.baslik ? `${a.baslik}: ` : ''}{a.mahalle ? `${a.mahalle}, ` : ''}{a.ilce}/{a.il}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
+          </fieldset>
+
+          {/* Kalem formları (katalog yüklenince); her biri çıkarılabilir, en az bir kalem kalır */}
+          {!secim ? (
+            !hata && <p className="soluk">Katalog yükleniyor…</p>
+          ) : (
+            kalemler.map((k, i) => (
+              <KalemFormu key={i} secim={secim} deger={k} baslik={`${i + 1}. kalem`}
+                degistir={(y) => setKalemler((l) => l.map((x, j) => (j === i ? y : x)))}
+                cikar={kalemler.length > 1 ? () => setKalemler((l) => l.filter((_, j) => j !== i)) : undefined} />
+            ))
           )}
-        </fieldset>
+          <button type="button" className="dugme" onClick={() => setKalemler((l) => [...l, { ...BOS_KALEM }])}>
+            <Simge ad="kartela" />
+            Başka kalem ekle
+          </button>
+        </div>
 
-        {/* Kalem formları (katalog yüklenince); her biri çıkarılabilir, en az bir kalem kalır */}
-        {!secim ? (
-          <p className="bilgi">Katalog yükleniyor…</p>
-        ) : (
-          kalemler.map((k, i) => (
-            <KalemFormu key={i} secim={secim} deger={k} baslik={`Kalem ${i + 1}`}
-              degistir={(y) => setKalemler((l) => l.map((x, j) => (j === i ? y : x)))}
-              cikar={kalemler.length > 1 ? () => setKalemler((l) => l.filter((_, j) => j !== i)) : undefined} />
-          ))
-        )}
-        <button type="button" className="ikincil" onClick={() => setKalemler((l) => [...l, { ...BOS_KALEM }])}>
-          + Kalem ekle
-        </button>
-
-        {/* Genel hata ve varsa alan hatalarının listesi */}
-        {hata && (
-          <div className="hata">
-            {hata}
-            {ayrintilar.length > 0 && <ul>{ayrintilar.map((a) => <li key={a}>{a}</li>)}</ul>}
-          </div>
-        )}
-        <button type="submit" disabled={gonderiliyor || !secim}>
-          {gonderiliyor ? 'Kaydediliyor…' : 'Siparişi oluştur'}
-        </button>
+        {/* Yazılanların özeti ve kaydetme düğmesi; geniş ekranda sağda sabit durur */}
+        <aside className="ozet-kutusu">
+          <h2>Sipariş özeti</h2>
+          <p>{musteri ? musteri.gorunenAd : <span className="soluk">Müşteri seçilmedi</span>}</p>
+          {secim && <OzetKalemleri kalemler={kalemler} secim={secim} />}
+          <HataKutusu mesaj={hata} ayrintilar={ayrintilar} />
+          <button type="submit" className="dugme ana" disabled={gonderiliyor || !secim}>
+            {gonderiliyor ? 'Kaydediliyor…' : 'Siparişi oluştur'}
+          </button>
+          <p className="soluk">Tahmini ücret sipariş kaydedilince hesaplanır.</p>
+        </aside>
       </form>
     </section>
+  )
+}
+
+// Özetteki kalemler: kumaş örneği, oda, ürün ve ölçü girildiyse gereken kumaş metresi
+function OzetKalemleri({ kalemler, secim }: { kalemler: KalemTaslagi[]; secim: KatalogSecim }) {
+  return (
+    <ul className="ozet-kalemleri">
+      {kalemler.map((k, i) => {
+        const urunTuru = secim.urunTurleri.find((u) => String(u.id) === k.urunTuruId)
+        const kumas = katalogListesi(secim, urunTuru).find((m) => String(m.id) === k.katalogKalemiId)
+        const metre = gerekenKumas(k, urunTuru?.aile)
+        // Kumaşı seçilmemiş kalem özette yer almaz
+        if (!urunTuru || !kumas) return null
+        return (
+          <li key={i}>
+            <KumasOrnegi ad={ornekAdi(kumas.ad, urunTuru.ad)} />
+            <span>
+              <strong>{k.odalar.trim() || 'Oda yazılmadı'}</strong>
+              <small>
+                {urunTuru.ad}, {kumas.ad}
+                {metre !== null && `, ${metre.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} m kumaş`}
+              </small>
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

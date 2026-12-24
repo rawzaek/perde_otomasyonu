@@ -1,33 +1,35 @@
 // Renk temaları. Seçim tarayıcıda saklanır; renklerin kendisi index.css'te [data-tema] bloklarındadır.
+// Açık ve koyu görünüm ayrı bir tema değildir: her tema cihazın açık/koyu ayarına kendiliğinden uyar.
 
 // Seçilebilen temaların kısa adları (index.css'teki data-tema değerleriyle aynı)
-export type TemaKodu = 'krem' | 'fig' | 'vanilya' | 'cilek' | 'gece'
+export type TemaKodu = 'petrol' | 'lacivert' | 'murdum' | 'komur' | 'civit'
 
-/** onizleme: seçicide gösterilen üç renk (ana renk, vurgu, sayfa zemini). */
-export const TEMALAR: { kod: TemaKodu; ad: string; onizleme: [string, string, string] }[] = [
-  { kod: 'krem', ad: 'Krem', onizleme: ['#3b2a20', '#c08a5b', '#f6f0e6'] },
-  { kod: 'fig', ad: 'Fig Jam', onizleme: ['#613c4e', '#9fa764', '#eeede7'] },
-  { kod: 'vanilya', ad: 'Vanilla Swirl', onizleme: ['#40222e', '#c0d6ed', '#fefae0'] },
-  { kod: 'cilek', ad: 'Strawberry Matcha', onizleme: ['#0a3323', '#d3968c', '#f7f4d5'] },
-  { kod: 'gece', ad: 'Gece modu', onizleme: ['#141318', '#d6a676', '#2a2731'] },
+/** renk: temanın ana rengi; seçicideki örnekte ve telefonun durum çubuğunda kullanılır. */
+export const TEMALAR: { kod: TemaKodu; ad: string; renk: string }[] = [
+  { kod: 'petrol', ad: 'Petrol', renk: '#12505a' },
+  { kod: 'lacivert', ad: 'Füme lacivert', renk: '#26324a' },
+  { kod: 'murdum', ad: 'Mürdüm', renk: '#4b2743' },
+  { kod: 'komur', ad: 'Kömür', renk: '#2f2b29' },
+  { kod: 'civit', ad: 'Çivit mavisi', renk: '#262f8f' },
 ]
 
 // Seçilen temanın tarayıcıda (localStorage) saklandığı anahtar
 const ANAHTAR = 'perde.tema'
 
-// Daha önce seçilen temayı okur; kayıt yoksa ya da tanınmayan bir değerse varsayılan krem döner.
+// Koddan temanın adını ve rengini bulur
+export const temaBilgisi = (kod: TemaKodu) => TEMALAR.find((t) => t.kod === kod)!
+
+// Daha önce seçilen temayı okur; kayıt yoksa ya da artık olmayan bir temaysa (ör. eski 'krem') petrol döner.
 export function kayitliTema(): TemaKodu {
-  const t = localStorage.getItem(ANAHTAR)
-  return TEMALAR.some((x) => x.kod === t) ? (t as TemaKodu) : 'krem'
+  const kayitli = localStorage.getItem(ANAHTAR)
+  return TEMALAR.find((t) => t.kod === kayitli)?.kod ?? 'petrol'
 }
 
-/** Temayı sayfaya uygular, saklar ve telefonun durum çubuğu rengini sayfa zeminine eşitler. */
+/** Temayı sayfaya uygular, saklar ve telefonun durum çubuğunu temanın ana rengine boyar. */
 export function temaUygula(kod: TemaKodu) {
   // Seçimi sakla; sayfa yeniden açılınca aynı tema gelsin
   localStorage.setItem(ANAHTAR, kod)
   // <html data-tema="..."> özelliği değişince index.css'teki ilgili renk bloğu devreye girer
   document.documentElement.dataset.tema = kod
-  // Gece modunda üst çubuk koyu olsun; diğerlerinde sayfa zemininin rengi
-  const zemin = kod === 'gece' ? '#141318' : TEMALAR.find((t) => t.kod === kod)!.onizleme[2]
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', zemin)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', temaBilgisi(kod).renk)
 }

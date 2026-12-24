@@ -5,6 +5,7 @@ import com.java.perde.katalog.dto.response.KornisModeliResponse;
 import com.java.perde.katalog.entity.KornisModeli;
 import com.java.perde.katalog.entity.Tedarikci;
 import com.java.perde.katalog.mapper.KornisModeliMapper;
+import com.java.perde.katalog.repository.KornisGorseliRepository;
 import com.java.perde.katalog.repository.KornisModeliRepository;
 import com.java.perde.katalog.repository.TedarikciRepository;
 import com.java.perde.katalog.service.KornisModeliService;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 /** Korniş modeli iş mantığı. Her dükkan sadece kendi korniş modellerini ve tedarikçilerini kullanır. */
 @Service
@@ -23,6 +25,7 @@ import java.util.List;
 public class KornisModeliServiceImpl implements KornisModeliService {
 
     private final KornisModeliRepository kornisModeliRepository;
+    private final KornisGorseliRepository kornisGorseliRepository;
     private final TedarikciRepository tedarikciRepository;
     private final DukkanRepository dukkanRepository;
     private final KornisModeliMapper kornisModeliMapper;
@@ -35,14 +38,15 @@ public class KornisModeliServiceImpl implements KornisModeliService {
         }
         Tedarikci tedarikci = tedarikciGetir(dukkanId, istek.tedarikciId());
         KornisModeli kornisModeli = kornisModeliMapper.olustur(istek, dukkanRepository.getReferenceById(dukkanId), tedarikci);
-        return kornisModeliMapper.cevabaCevir(kornisModeliRepository.save(kornisModeli));
+        return kornisModeliMapper.cevabaCevir(kornisModeliRepository.save(kornisModeli), false); // Fotoğraf sonra ayrı istekle yüklenir
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<KornisModeliResponse> listele(Long dukkanId) {
+        Set<Long> gorseliOlanlar = kornisGorseliRepository.gorseliOlanlar(dukkanId);
         return kornisModeliRepository.findByDukkanIdOrderByKod(dukkanId).stream()
-                .map(kornisModeliMapper::cevabaCevir)
+                .map(m -> kornisModeliMapper.cevabaCevir(m, gorseliOlanlar.contains(m.getId())))
                 .toList();
     }
 
@@ -57,7 +61,7 @@ public class KornisModeliServiceImpl implements KornisModeliService {
         Tedarikci tedarikci = tedarikciGetir(dukkanId, istek.tedarikciId());
         kornisModeliMapper.guncelle(kornisModeli, istek, tedarikci);
         // save çağrılmaz: işlem içinde yüklenen kayıt değişince Hibernate işlem sonunda kendisi günceller
-        return kornisModeliMapper.cevabaCevir(kornisModeli);
+        return kornisModeliMapper.cevabaCevir(kornisModeli, kornisGorseliRepository.gorselVarMi(id));
     }
 
     // Tedarikçi bu dükkana ait değilse ya da yoksa aynı "bulunamadı" hatası verilir.
