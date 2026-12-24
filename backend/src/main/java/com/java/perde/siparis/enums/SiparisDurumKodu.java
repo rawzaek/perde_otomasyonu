@@ -2,12 +2,16 @@ package com.java.perde.siparis.enums;
 
 /**
  * Siparişin sipariş düzeyindeki durumu. Veritabanına adı yazılır (EnumType.STRING).
- * Şimdilik dört durum var; aradaki durumlar (üretimde, teslime hazır vb.) sonraki sprintte eklenecek.
+ * Yeni değer eklenince veritabanındaki siparis_durum_check kısıtı elle güncellenmelidir (ddl-auto bunu yapmaz).
  * Not: 3. kartta State deseni için SiparisDurumu arayüzü yazılacak; çakışmasın diye bu enum'un adı "Kodu" ile biter.
  */
 public enum SiparisDurumKodu {
     TALEP_ALINDI,
     OLCU_BEKLIYOR,
     ONAY_BEKLIYOR,
-    TESLIM_EDILDI
+    HAZIRLANIYOR,               // Müşteri onayladı, ürün üretimde
+    MONTAJ_BEKLIYOR,            // Hazır, eve gidilip takılacak
+    DUKKANDAN_TESLIM_BEKLIYOR,  // Hazır, müşteri dükkandan alacak
+    TESLIM_EDILDI,
+    IPTAL_EDILDI
 }

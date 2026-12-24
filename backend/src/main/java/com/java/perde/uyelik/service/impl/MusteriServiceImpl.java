@@ -1,6 +1,8 @@
 package com.java.perde.uyelik.service.impl;
 
 import com.java.perde.ortak.exception.KayitBulunamadiException;
+import com.java.perde.uyelik.dto.request.AdresRequest;
+import com.java.perde.uyelik.dto.request.MusteriGuncelleRequest;
 import com.java.perde.uyelik.dto.request.MusteriKaydiRequest;
 import com.java.perde.uyelik.dto.response.MusteriResponse;
 import com.java.perde.uyelik.entity.Adres;
@@ -80,6 +82,22 @@ public class MusteriServiceImpl implements MusteriService {
     @Transactional(readOnly = true) // Adresler LAZY: işlem içinde okunur
     public MusteriResponse detay(Long dukkanId, Long musteriId) {
         Musteri musteri = dukkaninMusterisiniGetir(dukkanId, musteriId); // Yoksa ya da başka dükkanınsa 404
+        return musteriMapper.cevabaCevir(musteri, adresRepository.findByMusteriIdOrderById(musteriId), dukkanId);
+    }
+
+    @Override
+    @Transactional
+    public MusteriResponse guncelle(Long dukkanId, Long musteriId, MusteriGuncelleRequest istek) {
+        Musteri musteri = dukkaninMusterisiniGetir(dukkanId, musteriId);
+        musteriMapper.musteriGuncelle(musteri, istek); // save çağrılmaz: Hibernate işlem sonunda kendisi günceller
+        return musteriMapper.cevabaCevir(musteri, adresRepository.findByMusteriIdOrderById(musteriId), dukkanId);
+    }
+
+    @Override
+    @Transactional
+    public MusteriResponse adresEkle(Long dukkanId, Long musteriId, AdresRequest istek) {
+        Musteri musteri = dukkaninMusterisiniGetir(dukkanId, musteriId);
+        adresRepository.save(musteriMapper.adresOlustur(istek, musteri));
         return musteriMapper.cevabaCevir(musteri, adresRepository.findByMusteriIdOrderById(musteriId), dukkanId);
     }
 

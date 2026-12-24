@@ -1,5 +1,7 @@
 package com.java.perde.uyelik.controller;
 
+import com.java.perde.uyelik.dto.request.AdresRequest;
+import com.java.perde.uyelik.dto.request.MusteriGuncelleRequest;
 import com.java.perde.uyelik.dto.request.MusteriKaydiRequest;
 import com.java.perde.uyelik.dto.response.MusteriResponse;
 import com.java.perde.uyelik.service.MusteriService;
@@ -13,6 +15,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -56,6 +59,24 @@ public class MusteriController {
         Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
         MusteriResponse cevap = musteriService.olustur(dukkanId, istek);
         return ResponseEntity.status(HttpStatus.CREATED).body(cevap);
+    }
+
+    // PUT /api/musteri/{id} -> ad, soyad, telefon ve mesleği günceller. Başka dükkanınsa 404. Yetki kayıtla aynı.
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA')")
+    @PutMapping("/{id}")
+    public ResponseEntity<MusteriResponse> guncelle(@AuthenticationPrincipal Jwt token, @PathVariable Long id,
+                                                    @Valid @RequestBody MusteriGuncelleRequest istek) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        return ResponseEntity.ok(musteriService.guncelle(dukkanId, id, istek));
+    }
+
+    // POST /api/musteri/{id}/adresler -> müşteriye yeni adres ekler. 201 ve müşterinin güncel hali.
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA')")
+    @PostMapping("/{id}/adresler")
+    public ResponseEntity<MusteriResponse> adresEkle(@AuthenticationPrincipal Jwt token, @PathVariable Long id,
+                                                     @Valid @RequestBody AdresRequest istek) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        return ResponseEntity.status(HttpStatus.CREATED).body(musteriService.adresEkle(dukkanId, id, istek));
     }
 
 }

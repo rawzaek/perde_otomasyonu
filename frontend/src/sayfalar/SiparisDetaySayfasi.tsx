@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { alanHatalariListesi, hataMesaji } from '../api/istemci.ts'
 import { katalogSecim, tl, type KatalogSecim } from '../api/katalog.ts'
 import {
-  DURUMLAR, durumBilgisi, durumIlerlet, kalemDegisebilir, kalemEkle, kalemSil, olculeriKaydet, siparisGetir,
-  type SiparisKalemiResponse, type SiparisResponse,
+  bittiMi, durumBilgisi, durumIlerlet, kalemDegisebilir, kalemEkle, kalemSil, olcuDegisebilir, olculeriKaydet,
+  siparisGetir, siparisIptal,
+  type SiparisDurumResponse, type SiparisKalemiResponse, type SiparisResponse,
 } from '../api/siparis.ts'
+import Alan from '../bilesenler/Alan.tsx'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import KumasOrnegi from '../bilesenler/KumasOrnegi.tsx'
 import { ornekAdi } from '../bilesenler/kumasGorunumu.ts'
 import Simge from '../bilesenler/Simge.tsx'
+import { siparisAdimlari } from '../bilesenler/siparisAdimlari.ts'
 import { DurumRozeti } from '../bilesenler/SiparisDurumu.tsx'
 import { KalemFormu, OlcuSatirlari } from '../bilesenler/SiparisFormlari.tsx'
 import {
@@ -38,7 +41,7 @@ function maliyetToplami(kalemler: SiparisKalemiResponse[]): Maliyet | null {
 
 /**
  * Siparişin ayrıntısı (GET /api/siparisler/{id}): kalemler ve ölçüleri.
- * Buradan evde ölçü girilir, kalem eklenip silinir ve sipariş bir sonraki duruma geçirilir.
+ * Buradan evde ölçü girilir, kalem eklenip silinir, sipariş bir sonraki duruma geçirilir ya da iptal edilir.
  * Alış, işçilik ve kâr yalnız patrona gelir; ekranda da yalnız doluysa gösterilir.
  */
 export default function SiparisDetaySayfasi() {
@@ -46,6 +49,7 @@ export default function SiparisDetaySayfasi() {
   // Adresteki :id (ör. /siparisler/5 → 5)
   const siparisId = Number(id)
   const konum = useLocation()
+  const git = useNavigate()
   const { kullanici, yetkiVar } = useOturum()
   const [siparis, setSiparis] = useState<SiparisResponse | null>(null)
   const [hata, setHata] = useState<string | null>(null)
@@ -58,6 +62,8 @@ export default function SiparisDetaySayfasi() {
   // Kalem ekleme formu açık mı
   const [kalemEkleniyor, setKalemEkleniyor] = useState(false)
   const [ilerletiliyor, setIlerletiliyor] = useState(false)
+  // İptal formu açık mı
+  const [iptalAcik, setIptalAcik] = useState(false)
 
   const patron = kullanici?.rol === 'PATRON'
 
@@ -83,25 +89,32 @@ export default function SiparisDetaySayfasi() {
   const adres = siparis.adres
   const durum = durumBilgisi(siparis.durum)
   // Bu kullanıcı hangi düğmeleri görecek: arka uçtaki kuralların aynısı (asıl kontrolü yine arka uç yapar)
-  const sonDurum = durum.ilerletYetkisi === null
-  const ilerletebilir = !sonDurum && (patron || yetkiVar(durum.ilerletYetkisi!))
+  const ilerletebilir = durum.ilerletYetkisi !== null && (patron || yetkiVar(durum.ilerletYetkisi))
+  const iptalEdebilir = !bittiMi(siparis.durum) && yetkiVar('SIPARIS_IPTAL')
   // İşi alan belliyse ölçü ve kalem değişikliğini yalnız o ve patron yapar.
   const isiBaskasiAldi = !patron && siparis.olcuyuAlanId != null && siparis.olcuyuAlanId !== kullanici?.id
-  const olcuGirebilir = siparis.durum !== 'TESLIM_EDILDI' && !isiBaskasiAldi && yetkiVar('OLCU_GIRME_DUZENLEME')
+  const olcuGirebilir = olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && yetkiVar('OLCU_GIRME_DUZENLEME')
   const kalemDegistirebilir = kalemDegisebilir(siparis.durum) && !isiBaskasiAldi &&
     yetkiVar(['SIPARIS_OLUSTURMA', 'OLCU_GIRME_DUZENLEME'])
 
-  // Siparişi bir sonraki duruma geçirir ve sayfayı yeniler
-  async function ilerlet() {
+  // Durumu değiştiren isteği (ilerletme ya da iptal) gönderir ve sayfayı yeniler
+  async function durumDegistir(istek: () => Promise<SiparisDurumResponse>) {
     setIlerletiliyor(true)
     setHata(null)
     setMesaj(null)
     try {
-      const c = await durumIlerlet(siparisId)
+      const c = await istek()
+      setIptalAcik(false)
+      setOlcuKalemi(null)
+      setKalemEkleniyor(false)
+      // Eleman teslim ya da iptal edilmiş siparişi göremez; listeye döner
+      if (!patron && bittiMi(c.yeniDurum)) return git('/siparisler')
       setMesaj(`Sipariş "${durumBilgisi(c.yeniDurum).ad}" durumuna geçti.`)
       yukle()
     } catch (e) {
-      setHata(hataMesaji(e, 'Durum ilerletilemedi.'))
+      setHata(alanHatalariListesi(e)[0] ?? hataMesaji(e, 'Durum değiştirilemedi.'))
+      // Başkası değiştirmiş olabilir: güncel hali getir (hata mesajı ekranda kalsın)
+      siparisGetir(siparisId).then(setSiparis).catch(() => {})
     } finally {
       setIlerletiliyor(false)
     }
@@ -126,7 +139,7 @@ export default function SiparisDetaySayfasi() {
 
   // Patrona gelen maliyetlerin toplamı; elemana bu alanlar boş (null) gelir
   const maliyet = patron ? maliyetToplami(siparis.kalemler) : null
-  const sira = DURUMLAR.findIndex((d) => d.kod === siparis.durum)
+  const { adlar, sira } = siparisAdimlari(siparis.durum)
 
   return (
     <section>
@@ -145,14 +158,18 @@ export default function SiparisDetaySayfasi() {
       </div>
 
       {/* Durum adımları: geçilenler tema renginde, şu anki adım kendi durum renginde */}
-      <ol className="durum-adimlari" aria-label="Sipariş durumu">
-        {DURUMLAR.map((d, i) => (
-          <li key={d.kod} aria-current={i === sira ? 'step' : undefined}
-            className={i < sira ? 'gecti' : i === sira ? `simdi durum-${d.kod.toLowerCase()}` : undefined}>
-            {d.ad}
-          </li>
-        ))}
-      </ol>
+      {siparis.durum === 'IPTAL_EDILDI' ? (
+        <p className="bildirim uyari">Sipariş iptal edildi. Gerekçe: {siparis.iptalGerekcesi}</p>
+      ) : (
+        <ol className="durum-adimlari" aria-label="Sipariş durumu">
+          {adlar.map((ad, i) => (
+            <li key={ad} aria-current={i === sira ? 'step' : undefined}
+              className={i < sira ? 'gecti' : i === sira ? `simdi durum-${siparis.durum.toLowerCase()}` : undefined}>
+              {ad}
+            </li>
+          ))}
+        </ol>
+      )}
 
       {/* Bildirimler: başarı, hata ve uyarılar */}
       {mesaj && <p className="bildirim basari" role="status">{mesaj}</p>}
@@ -234,7 +251,7 @@ export default function SiparisDetaySayfasi() {
           )}
         </div>
 
-        {/* Tahmini ücret, (yalnız patrona) maliyet dağılımı ve durumu ilerletme düğmesi */}
+        {/* Tahmini ücret, (yalnız patrona) maliyet dağılımı, durumu ilerletme düğmeleri ve iptal */}
         <aside className="ozet-kutusu">
           <div>
             <p className="soluk">Tahmini ücret</p>
@@ -243,12 +260,25 @@ export default function SiparisDetaySayfasi() {
               : <p className="buyuk-tutar">{tl(siparis.tahminiUcret)}</p>}
           </div>
           {maliyet && <MaliyetDagilimi {...maliyet} />}
-          {ilerletebilir && (
-            <button type="button" className="dugme ana" disabled={ilerletiliyor} onClick={ilerlet}>
-              {ilerletiliyor ? 'Kaydediliyor…' : durum.ilerlet}
-            </button>
+          {iptalAcik && iptalEdebilir ? (
+            <IptalFormu gonderiliyor={ilerletiliyor} vazgec={() => setIptalAcik(false)}
+              iptalEt={(gerekce) => durumDegistir(() => siparisIptal(siparisId, gerekce))} />
+          ) : (
+            <>
+              {ilerletebilir && durum.ilerlet.map((d) => (
+                <button key={d.yazi} type="button" className="dugme ana" disabled={ilerletiliyor}
+                  onClick={() => durumDegistir(() => durumIlerlet(siparisId, siparis.durum, d.teslimSekli))}>
+                  {ilerletiliyor ? 'Kaydediliyor…' : d.yazi}
+                </button>
+              ))}
+              {iptalEdebilir && (
+                <button type="button" className="dugme tehlike" disabled={ilerletiliyor} onClick={() => setIptalAcik(true)}>
+                  Siparişi iptal et
+                </button>
+              )}
+            </>
           )}
-          {sonDurum && <p><strong>Bu sipariş tamamlandı.</strong></p>}
+          {siparis.durum === 'TESLIM_EDILDI' && <p><strong>Bu sipariş tamamlandı.</strong></p>}
         </aside>
       </div>
     </section>
@@ -304,6 +334,24 @@ function MaliyetDagilimi(p: Maliyet) {
       </dl>
       <p className="soluk">Alış, işçilik ve kârı yalnız patron görür.</p>
     </>
+  )
+}
+
+/** Sipariş iptali: gerekçe zorunlu. Geri alınamadığı için ayrı bir onay adımıdır. */
+function IptalFormu(p: { gonderiliyor: boolean; iptalEt: (gerekce: string) => void; vazgec: () => void }) {
+  const [gerekce, setGerekce] = useState('')
+  return (
+    <form className="iptal-formu" onSubmit={(e) => { e.preventDefault(); p.iptalEt(gerekce.trim()) }}>
+      <Alan etiket="İptal gerekçesi" name="gerekce" value={gerekce} maxLength={500} autoFocus
+        onChange={(e) => setGerekce(e.target.value)} />
+      <p className="soluk">İptal edilen sipariş geri açılamaz.</p>
+      <div className="dugmeler">
+        <button type="submit" className="dugme tehlike" disabled={p.gonderiliyor || !gerekce.trim()}>
+          {p.gonderiliyor ? 'Kaydediliyor…' : 'Siparişi iptal et'}
+        </button>
+        <button type="button" className="dugme" onClick={p.vazgec}>Vazgeç</button>
+      </div>
+    </form>
   )
 }
 

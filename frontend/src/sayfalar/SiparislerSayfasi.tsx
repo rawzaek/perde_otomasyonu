@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
-import { DURUMLAR, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse } from '../api/siparis.ts'
+import { bittiMi, DURUMLAR, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse } from '../api/siparis.ts'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import { KumasSeridi } from '../bilesenler/KumasOrnegi.tsx'
 import Simge from '../bilesenler/Simge.tsx'
@@ -28,15 +28,15 @@ const KARSILASTIRICILAR: Record<Siralama, (a: SiparisOzetResponse, b: SiparisOze
 // Arama için Türkçe kurallarıyla küçük harfe çevirir (İ → i, I → ı)
 const kucukHarf = (metin: string) => metin.toLocaleLowerCase('tr')
 
-// Seçili durumu adresten okur; boşsa, tanınmıyorsa ya da kullanıcı göremiyorsa '' (Aktif: teslim edilmemiş hepsi)
+// Seçili durumu adresten okur; boşsa, tanınmıyorsa ya da kullanıcı göremiyorsa '' (Aktif: teslim ya da iptal edilmemiş hepsi)
 function durumOku(kod: string | null, patron: boolean): SiparisDurumKodu | '' {
-  const bulunan = DURUMLAR.find((d) => d.kod === kod)?.kod ?? ''
-  return bulunan === 'TESLIM_EDILDI' && !patron ? '' : bulunan
+  const bulunan = DURUMLAR.find((d) => d.kod === kod)?.kod
+  return !bulunan || (bittiMi(bulunan) && !patron) ? '' : bulunan
 }
 
 /**
  * Dükkanın siparişleri (GET /api/siparisler). Durum süzgeci adreste (?durum=...) durur;
- * ana sayfadaki aşama kutuları buraya bağlanır. Teslim edilenleri yalnız patron görebilir.
+ * ana sayfadaki aşama kutuları buraya bağlanır. Teslim ve iptal edilenleri yalnız patron görebilir.
  */
 export default function SiparislerSayfasi() {
   const { kullanici, yetkiVar } = useOturum()
@@ -44,15 +44,16 @@ export default function SiparislerSayfasi() {
   const [parametreler, setParametreler] = useSearchParams()
   const [arama, setArama] = useState('')
   const [siralama, setSiralama] = useState<Siralama>('eski')
-  // Aktif siparişler her zaman yüklenir; teslim edilenler zamanla çoğaldığı için yalnız istenince
+  // Aktif siparişler her zaman yüklenir; teslim ve iptal edilenler zamanla çoğaldığı için yalnız istenince
   const [aktifler, setAktifler] = useState<SiparisOzetResponse[] | null>(null)
-  const [teslimEdilenler, setTeslimEdilenler] = useState<SiparisOzetResponse[] | null>(null)
+  const [bitenler, setBitenler] = useState<Partial<Record<SiparisDurumKodu, SiparisOzetResponse[]>>>({})
   const [hata, setHata] = useState<string | null>(null)
 
-  // Elemana teslim edilmiş siparişler hiç gösterilmez.
-  const gorunenDurumlar = patron ? DURUMLAR : DURUMLAR.filter((d) => d.kod !== 'TESLIM_EDILDI')
+  // Elemana teslim ya da iptal edilmiş siparişler hiç gösterilmez.
+  const gorunenDurumlar = patron ? DURUMLAR : DURUMLAR.filter((d) => !bittiMi(d.kod))
   const durum = durumOku(parametreler.get('durum'), patron)
-  const teslimSecili = durum === 'TESLIM_EDILDI'
+  // Seçili durum teslim ya da iptal ise o durum, değilse null
+  const bitenDurum = durum !== '' && bittiMi(durum) ? durum : null
 
   useEffect(() => {
     siparisListele()
@@ -61,22 +62,22 @@ export default function SiparislerSayfasi() {
   }, [])
 
   useEffect(() => {
-    if (!teslimSecili) return
-    siparisListele({ durum: 'TESLIM_EDILDI' })
-      .then(setTeslimEdilenler)
-      .catch((e) => setHata(hataMesaji(e, 'Teslim edilen siparişler yüklenemedi.')))
-  }, [teslimSecili])
+    if (!bitenDurum) return
+    siparisListele({ durum: bitenDurum })
+      .then((liste) => setBitenler((onceki) => ({ ...onceki, [bitenDurum]: liste })))
+      .catch((e) => setHata(hataMesaji(e, 'Siparişler yüklenemedi.')))
+  }, [bitenDurum])
 
   // Seçili duruma ve aramaya uyan siparişler, seçilen sırada; liste yüklenene kadar null
   const gorunenler = useMemo(() => {
-    const kaynak = teslimSecili ? teslimEdilenler : aktifler
+    const kaynak = bitenDurum ? bitenler[bitenDurum] ?? null : aktifler
     if (kaynak === null) return null
     const aranan = kucukHarf(arama.trim())
     return kaynak
       .filter((s) => durum === '' || s.durum === durum)
       .filter((s) => kucukHarf(s.musteriAdSoyad).includes(aranan) || String(s.id).includes(aranan))
       .sort(KARSILASTIRICILAR[siralama])
-  }, [aktifler, teslimEdilenler, teslimSecili, durum, arama, siralama])
+  }, [aktifler, bitenler, bitenDurum, durum, arama, siralama])
 
   const kumaslar = useSiparisKumaslari(gorunenler)
 
@@ -85,7 +86,7 @@ export default function SiparislerSayfasi() {
 
   // Süzgeç düğmesinde yazan sayı; o liste henüz yüklenmediyse boş
   function siparisSayisi(d: SiparisDurumKodu | ''): number | undefined {
-    if (d === 'TESLIM_EDILDI') return teslimEdilenler?.length
+    if (d !== '' && bittiMi(d)) return bitenler[d]?.length
     return d === '' ? aktifler?.length : aktifler?.filter((s) => s.durum === d).length
   }
 

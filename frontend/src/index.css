@@ -61,7 +61,11 @@
 .durum-talep_alindi { --durum-zemin: light-dark(#d5e5f6, #1f3c59); --durum-yazi: light-dark(#1c4468, #cbe2fa); }
 .durum-olcu_bekliyor { --durum-zemin: light-dark(#fbe3a7, #4f3c0c); --durum-yazi: light-dark(#5a4100, #fbe3a7); }
 .durum-onay_bekliyor { --durum-zemin: light-dark(#f6cfda, #5c2039); --durum-yazi: light-dark(#7a1f42, #fad3de); }
+.durum-hazirlaniyor { --durum-zemin: light-dark(#e2daf5, #3b2f5e); --durum-yazi: light-dark(#46307a, #ddd2f8); }
+.durum-montaj_bekliyor { --durum-zemin: light-dark(#fbd9c2, #5a3018); --durum-yazi: light-dark(#75340c, #fcdcc8); }
+.durum-dukkandan_teslim_bekliyor { --durum-zemin: light-dark(#cdeaea, #17464a); --durum-yazi: light-dark(#0f4d52, #c6ecee); }
 .durum-teslim_edildi { --durum-zemin: light-dark(#d3ebd9, #1d462a); --durum-yazi: light-dark(#1d5233, #cbeed5); }
+.durum-iptal_edildi { --durum-zemin: light-dark(#e3e1df, #403d3b); --durum-yazi: light-dark(#4a4542, #e0dcd9); }
 .durum-aktif { --durum-zemin: var(--ton); --durum-yazi: var(--yazi); }
 
 /* ---------- Temel öğeler ---------- */
@@ -176,7 +180,7 @@ button, summary { cursor: pointer; }
   font-size: 15px; font-weight: 650; line-height: 1.3;
 }
 .durum-ilerlemesi { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
-.adim-cizgisi { display: inline-grid; grid-template-columns: repeat(4, 18px); gap: 4px; }
+.adim-cizgisi { display: inline-grid; grid-template-columns: repeat(6, 14px); gap: 4px; }
 .adim-cizgisi span { height: 7px; border-radius: 2px; background: var(--cizgi); }
 .adim-cizgisi .dolu { background: var(--durum-yazi); }
 .bekleme { display: inline-flex; align-items: center; gap: 5px; color: var(--soluk); font-size: 15px; white-space: nowrap; }
@@ -284,6 +288,7 @@ button, summary { cursor: pointer; }
 }
 .ozet-kutusu .dugme { white-space: normal; }
 .ozet-kutusu .bildirim { margin: 0; }
+.iptal-formu { display: grid; gap: 12px; }
 .buyuk-tutar { font-size: 32px; font-stretch: 116%; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 
 /* Çizgiyle ayrılan sade satır (katalog listeleri, eski kodlar) */
@@ -414,7 +419,7 @@ button, summary { cursor: pointer; }
 .kunye .dugme:hover { background: #f3f3f3; }
 
 /* Aşama kutuları */
-.asamalar { display: grid; gap: 8px; margin: 30px 0 40px; }
+.asamalar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 30px 0 40px; }
 .asama {
   display: grid; align-content: space-between; gap: 18px; min-height: 148px; padding: 16px 18px; border-radius: var(--kose);
   background: var(--durum-zemin); color: var(--durum-yazi); text-decoration: none; transition: filter 0.2s;
@@ -470,7 +475,7 @@ button, summary { cursor: pointer; }
 .satir-tutari { font-weight: 650; text-align: right; white-space: nowrap; }
 
 /* ---------- Sipariş ayrıntısı ---------- */
-.durum-adimlari { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 34px; }
+.durum-adimlari { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 34px; }
 .durum-adimlari li { padding-top: 9px; border-top: 8px solid var(--cizgi); color: var(--soluk); font-size: 15px; line-height: 1.3; }
 .durum-adimlari .gecti { border-color: var(--baglanti); color: var(--yazi); }
 .durum-adimlari .simdi { border-color: var(--durum-yazi); color: var(--yazi); font-weight: 700; }
@@ -609,8 +614,7 @@ h2 + .siparis-kalemi { margin-top: 8px; }
   .kartela-parcasi.acik { flex-basis: 264px; }
   .parca-dugmesi span { max-height: 240px; }
   .kunye { left: 14px; bottom: 18px; width: calc(100% - 28px); max-height: calc(100% - 36px); }
-  /* !important: masaüstündeki orantılı sütunlar bileşende satır içi stille verilir */
-  .asamalar { grid-template-columns: minmax(0, 1fr) !important; }
+  .asamalar { grid-template-columns: minmax(0, 1fr); }
   .asama { min-height: 112px; }
   .asama-degerleri strong { font-size: 46px; }
 
@@ -621,6 +625,7 @@ h2 + .siparis-kalemi { margin-top: 8px; }
   .satir-suresi { grid-area: 3 / 2; }
   .siparis-kalemi { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .siparis-kalemi > .kumas-ornegi { min-height: 84px; }
+  .durum-adimlari { grid-template-columns: repeat(3, 1fr); }
   .durum-adimlari li { font-size: 14px; }
   .olcu-satiri { flex-wrap: wrap; }
   /* Üstte en, boy, pile yan yana; altta cam açıklaması ve silme düğmesi */

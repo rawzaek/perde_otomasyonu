@@ -1,6 +1,7 @@
 package com.java.perde.uyelik.mapper;
 
 import com.java.perde.uyelik.dto.request.AdresRequest;
+import com.java.perde.uyelik.dto.request.MusteriGuncelleRequest;
 import com.java.perde.uyelik.dto.request.MusteriKaydiRequest;
 import com.java.perde.uyelik.dto.response.AdresResponse;
 import com.java.perde.uyelik.dto.response.MusteriResponse;
@@ -23,6 +24,13 @@ public class MusteriMapper {
         musteri.setMeslek(bosuNullYap(istek.meslek()));
         musteri.setDukkan(dukkan);
         return musteri;
+    }
+
+    public void musteriGuncelle(Musteri musteri, MusteriGuncelleRequest istek) {
+        musteri.setAd(istek.ad());
+        musteri.setSoyad(istek.soyad());
+        musteri.setTelefon(istek.telefon());
+        musteri.setMeslek(bosuNullYap(istek.meslek()));
     }
 
     public Adres adresOlustur(AdresRequest istek, Musteri musteri) {

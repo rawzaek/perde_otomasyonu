@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
 import {
-  DURUMLAR, SIPARIS_GOREN_YETKILER, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse,
+  bittiMi, DURUMLAR, SIPARIS_GOREN_YETKILER, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse,
 } from '../api/siparis.ts'
 import { ROL_ADI, YETKILER } from '../api/uyelik.ts'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
@@ -15,8 +15,8 @@ import TarihSaat from '../bilesenler/TarihSaat.tsx'
 import { useSiparisKumaslari, type SiparisKumasi } from '../bilesenler/useSiparisKumaslari.ts'
 import { useOturum } from '../oturum/baglam.ts'
 
-// Ana sayfadaki aşama kutuları: teslim edilenler dışındaki durumlar, sırasıyla
-const ASAMALAR = DURUMLAR.filter((d) => d.kod !== 'TESLIM_EDILDI')
+// Ana sayfadaki aşama kutuları: teslim ve iptal edilenler dışındaki durumlar, sırasıyla
+const ASAMALAR = DURUMLAR.filter((d) => !bittiMi(d.kod))
 // Alttaki iki listede gösterilen en fazla sipariş sayısı
 const LISTE_UZUNLUGU = 5
 
@@ -153,9 +153,8 @@ function SiparisPanosu() {
         <>
           <SiparisKartelasi siparisler={eskidenYeniye} kumaslar={kumaslar} />
 
-          {/* Aşama kutuları: genişlikleri sipariş sayısıyla orantılıdır, basınca süzülmüş listeye gider */}
-          <nav className="asamalar" aria-label="Aşamalarına göre aktif siparişler"
-            style={{ gridTemplateColumns: asamadakiler.map((l) => `minmax(190px, ${Math.max(l.length, 1)}fr)`).join(' ') }}>
+          {/* Aşama kutuları: basınca süzülmüş listeye gider */}
+          <nav className="asamalar" aria-label="Aşamalarına göre aktif siparişler">
             {ASAMALAR.map((asama, i) => (
               <AsamaKutusu key={asama.kod} kod={asama.kod} ad={asama.ad} siparisler={asamadakiler[i]} />
             ))}

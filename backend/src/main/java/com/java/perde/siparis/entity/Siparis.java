@@ -1,8 +1,10 @@
 package com.java.perde.siparis.entity;
 
 import com.java.perde.ortak.entity.BaseEntity;
+import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.siparis.durum.SiparisDurumlari;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
+import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.entity.Adres;
 import com.java.perde.uyelik.entity.Calisan;
 import com.java.perde.uyelik.entity.Dukkan;
@@ -59,13 +61,29 @@ public class Siparis extends BaseEntity {
     @JoinColumn(name = "olcuyu_alan_id")
     private Calisan olcuyuAlan;
 
+    @Column(length = 500)
+    private String iptalGerekcesi; // Sadece iptal edilmiş siparişte dolu
+
     /**
      * State deseninde "Context" rolü: sipariş, ilerletme işini kendi durum nesnesine devreder.
      * Hangi durumun geleceğine durum sınıfı karar verir; son durumdaysa IsKuraliException (400) fırlar
      * ve durum değişmez. Yeni durumun kodu alana yazılır, kaydetmeyi işlem sonunda Hibernate yapar.
      */
-    public void durumuIlerlet() {
-        this.durum = SiparisDurumlari.kodundan(this.durum).sonraki().kod();
+    public void durumuIlerlet(TeslimSekli teslimSekli) {
+        this.durum = SiparisDurumlari.kodundan(this.durum).sonraki(teslimSekli).kod();
+    }
+
+    // İptal, sıradaki adım değil; biten (teslim/iptal) sipariş dışında her durumdan yapılabilir.
+    public void iptalEt(String gerekce) {
+        if (bittiMi()) {
+            throw new IsKuraliException("Bu durumdaki sipariş iptal edilemez: " + this.durum);
+        }
+        this.durum = SiparisDurumKodu.IPTAL_EDILDI;
+        this.iptalGerekcesi = gerekce;
+    }
+
+    public boolean bittiMi() {
+        return SiparisDurumlari.kodundan(this.durum).bittiMi();
     }
 
     // Ölçü girilebilir mi sorusu da durum nesnesine sorulur (State): kural siparişte değil, durum sınıfında.
