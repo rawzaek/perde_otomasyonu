@@ -1,17 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { SIPARIS_GOREN_YETKILER, siparisListele, type SiparisDurumKodu } from '../api/siparis.ts'
+import { bittiMi, DURUMLAR, SIPARIS_GOREN_YETKILER, siparisListele, type SiparisDurumKodu } from '../api/siparis.ts'
 import { ROL_ADI, YETKILER } from '../api/uyelik.ts'
 import TarihSaat from '../bilesenler/TarihSaat.tsx'
 import { useOturum } from '../oturum/baglam.ts'
 
-// Aktif siparişlerin aşamaları, sırasıyla (arka uçtaki SiparisDurumKodu; teslim edilenler sayılmaz).
-// Üretim aşamaları arka uca eklenince buraya yeni kutucuk olarak gelir.
-const ASAMALAR: { kod: SiparisDurumKodu; ad: string }[] = [
-  { kod: 'TALEP_ALINDI', ad: 'Talep alındı' },
-  { kod: 'OLCU_BEKLIYOR', ad: 'Ölçü bekliyor' },
-  { kod: 'ONAY_BEKLIYOR', ad: 'Onay bekliyor' },
-]
+// Aktif siparişlerin aşamaları, sırasıyla (arka uçtaki SiparisDurumKodu; teslim ve iptal edilenler sayılmaz).
+const ASAMALAR = DURUMLAR.filter((d) => !bittiMi(d.kod))
 
 // Her durumdaki sipariş sayısı (durum kodu → sayı)
 type Sayilar = Partial<Record<SiparisDurumKodu, number>>

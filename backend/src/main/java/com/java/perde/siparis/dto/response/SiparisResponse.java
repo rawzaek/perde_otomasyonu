@@ -19,6 +19,7 @@ public record SiparisResponse(
         Long adresId,
         AdresResponse adres,      // Ölçüye gidecek kişi adresi buradan görür
         SiparisDurumKodu durum,
+        String iptalGerekcesi,    // Sadece iptal edilmişse dolu
         BigDecimal tahminiUcret,  // Ölçü girildikten sonra ölçü sonrası fiyatı gösterir
         Long olcuyuAlanId,         // Ölçü girilene kadar boş
         String olcuyuAlanAdSoyad,

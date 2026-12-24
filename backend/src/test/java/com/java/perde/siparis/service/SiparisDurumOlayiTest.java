@@ -2,6 +2,8 @@ package com.java.perde.siparis.service;
 
 import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.ortak.exception.KayitBulunamadiException;
+import com.java.perde.siparis.dto.request.DurumIlerletRequest;
+import com.java.perde.siparis.dto.request.SiparisIptalRequest;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.mapper.SiparisMapper;
@@ -52,15 +54,42 @@ class SiparisDurumOlayiTest {
     private Siparis kayitliSiparis(SiparisDurumKodu durum) {
         Siparis siparis = new Siparis();
         siparis.setDurum(durum);
-        when(siparisRepository.findByIdAndDukkanId(SIPARIS, DUKKAN)).thenReturn(Optional.of(siparis));
+        when(siparisRepository.findKilitliByIdAndDukkanId(SIPARIS, DUKKAN)).thenReturn(Optional.of(siparis));
         return siparis;
+    }
+
+    private static DurumIlerletRequest istek(SiparisDurumKodu beklenen) {
+        return new DurumIlerletRequest(beklenen, null);
+    }
+
+    @Test
+    void ekranEskiyseIlerletilmez() {
+        Siparis siparis = kayitliSiparis(SiparisDurumKodu.ONAY_BEKLIYOR); // Başkası bu arada ilerletmiş
+
+        assertThrows(IsKuraliException.class, () -> servis.durumIlerlet(
+                DUKKAN, CALISAN, true, Set.of(), SIPARIS, istek(SiparisDurumKodu.OLCU_BEKLIYOR)));
+        assertEquals(SiparisDurumKodu.ONAY_BEKLIYOR, siparis.getDurum());
+        verifyNoInteractions(olayYayinlayici);
+    }
+
+    @Test
+    void iptaldeGerekceYazilirVeOlayYayinlanir() {
+        Siparis siparis = kayitliSiparis(SiparisDurumKodu.HAZIRLANIYOR);
+
+        servis.iptalEt(DUKKAN, CALISAN, SIPARIS, new SiparisIptalRequest("  Müşteri vazgeçti "));
+
+        assertEquals("Müşteri vazgeçti", siparis.getIptalGerekcesi());
+        ArgumentCaptor<SiparisDurumuDegisti> yakalanan = ArgumentCaptor.forClass(SiparisDurumuDegisti.class);
+        verify(olayYayinlayici).publishEvent(yakalanan.capture());
+        assertEquals(SiparisDurumKodu.HAZIRLANIYOR, yakalanan.getValue().eskiDurum());
+        assertEquals(SiparisDurumKodu.IPTAL_EDILDI, yakalanan.getValue().yeniDurum());
     }
 
     @Test
     void durumIlerleyinceOlayYayinlanir() {
         kayitliSiparis(SiparisDurumKodu.TALEP_ALINDI);
 
-        servis.durumIlerlet(DUKKAN, CALISAN, true, Set.of(), SIPARIS);
+        servis.durumIlerlet(DUKKAN, CALISAN, true, Set.of(), SIPARIS, istek(SiparisDurumKodu.TALEP_ALINDI));
 
         ArgumentCaptor<SiparisDurumuDegisti> yakalanan = ArgumentCaptor.forClass(SiparisDurumuDegisti.class);
         verify(olayYayinlayici).publishEvent(yakalanan.capture()); // Tam bir kez yayınlanmış olmalı
@@ -78,7 +107,7 @@ class SiparisDurumOlayiTest {
         kayitliSiparis(SiparisDurumKodu.TALEP_ALINDI);
 
         assertThrows(AccessDeniedException.class,
-                () -> servis.durumIlerlet(DUKKAN, CALISAN, false, Set.of(), SIPARIS));
+                () -> servis.durumIlerlet(DUKKAN, CALISAN, false, Set.of(), SIPARIS, istek(SiparisDurumKodu.TALEP_ALINDI)));
         verifyNoInteractions(olayYayinlayici);
     }
 
@@ -87,13 +116,14 @@ class SiparisDurumOlayiTest {
         kayitliSiparis(SiparisDurumKodu.TESLIM_EDILDI);
 
         assertThrows(IsKuraliException.class,
-                () -> servis.durumIlerlet(DUKKAN, CALISAN, true, Set.of(), SIPARIS));
+                () -> servis.durumIlerlet(DUKKAN, CALISAN, true, Set.of(), SIPARIS, istek(SiparisDurumKodu.TESLIM_EDILDI)));
         verifyNoInteractions(olayYayinlayici);
     }
 
     @Test
     void dukkaninSiparisiGelirBaskaDukkaninkiBulunamaz() {
-        Siparis siparis = kayitliSiparis(SiparisDurumKodu.TALEP_ALINDI);
+        Siparis siparis = new Siparis();
+        when(siparisRepository.findByIdAndDukkanId(SIPARIS, DUKKAN)).thenReturn(Optional.of(siparis));
         assertSame(siparis, servis.dukkaninSiparisiniGetir(DUKKAN, SIPARIS));
 
         Long baskaDukkan = 2L;

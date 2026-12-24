@@ -1,7 +1,9 @@
 package com.java.perde.siparis.controller;
 
+import com.java.perde.siparis.dto.request.DurumIlerletRequest;
 import com.java.perde.siparis.dto.request.KalemEkleRequest;
 import com.java.perde.siparis.dto.request.OlcuKaydetRequest;
+import com.java.perde.siparis.dto.request.SiparisIptalRequest;
 import com.java.perde.siparis.dto.request.SiparisOlusturRequest;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
 import com.java.perde.siparis.dto.response.SiparisOzetResponse;
@@ -37,11 +39,17 @@ public class SiparisController {
 
     private final SiparisService siparisService;
 
+    // Siparişi görebilenler: patron, görüntüleme yetkilisi ve sipariş üzerinde iş yapabilen herkes.
+    // (İlerletme ya da iptal yetkisi olan eleman siparişi açamazsa yetkisini kullanamaz.)
+    private static final String SIPARIS_GOREBILIR = "hasRole('PATRON') or hasAnyAuthority('YETKI_SIPARIS_GORUNTULEME', "
+            + "'YETKI_SIPARIS_OLUSTURMA', 'YETKI_OLCU_GIRME_DUZENLEME', 'YETKI_MUSTERI_FIYAT_ONAYI', "
+            + "'YETKI_URUN_DURUMU_GUNCELLEME', 'YETKI_TESLIM_VE_MONTAJ', 'YETKI_SIPARIS_IPTAL')";
+
     // GET /api/siparisler -> dükkanın siparişleri, en yeni üstte.
     // İsteğe bağlı: ?durum=OLCU_BEKLIYOR, ?musteri=ayşe (ad-soyad içinde arar), ?teslimEdilenler=true (sadece patron).
-    // Patron, sipariş görüntüleme ya da ölçü yetkili eleman. Yanlış durum değeri 400.
+    // Kimler görebilir: SIPARIS_GOREBILIR. Yanlış durum değeri 400.
     @GetMapping
-    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_GORUNTULEME') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
+    @PreAuthorize(SIPARIS_GOREBILIR)
     public ResponseEntity<List<SiparisOzetResponse>> listele(@AuthenticationPrincipal Jwt token,
                                                              @RequestParam(required = false) SiparisDurumKodu durum,
                                                              @RequestParam(required = false) String musteri,
@@ -53,7 +61,7 @@ public class SiparisController {
 
     // GET /api/siparisler/{id} -> sipariş, kalemler ve her kalemin ölçüleri. Yetki listeyle aynı.
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_GORUNTULEME') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
+    @PreAuthorize(SIPARIS_GOREBILIR)
     public ResponseEntity<SiparisResponse> detay(@AuthenticationPrincipal Jwt token, @PathVariable Long id) {
         Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
         boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
@@ -115,21 +123,36 @@ public class SiparisController {
         return ResponseEntity.ok(siparisService.kalemSil(dukkanId, calisanId, patron, id, kalemId));
     }
 
-    // PUT /api/siparisler/{id}/durum/ilerlet -> siparişi bir sonraki duruma geçirir. Gövde (body) yok.
+    // PUT /api/siparisler/{id}/durum/ilerlet -> siparişi bir sonraki duruma geçirir.
+    // Gövde: {"beklenenDurum": "HAZIRLANIYOR", "teslimSekli": "MONTAJ"}. teslimSekli sadece Hazırlanıyor'dan çıkarken gerekir.
+    // beklenenDurum ekranda görünen durumdur; sipariş bu arada değiştiyse 400.
     // Sipariş yoksa ya da başka dükkanınsa 404, son durumdaysa ya da ölçüsü eksik kalem varsa 400.
     // Kapıda kaba kontrol: patron ya da ilerletmeyle ilgili yetkilerden biri olan eleman.
     // Hangi yetkinin gerektiğine siparişin şu anki durumu karar verir (serviste kontrol edilir, yoksa 403).
     @PutMapping("/{id}/durum/ilerlet")
-    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_OLUSTURMA') "
-            + "or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME') or hasAuthority('YETKI_TESLIM_VE_MONTAJ')")
+    @PreAuthorize("hasRole('PATRON') or hasAnyAuthority('YETKI_SIPARIS_OLUSTURMA', 'YETKI_OLCU_GIRME_DUZENLEME', "
+            + "'YETKI_MUSTERI_FIYAT_ONAYI', 'YETKI_URUN_DURUMU_GUNCELLEME', 'YETKI_TESLIM_VE_MONTAJ')")
     public ResponseEntity<SiparisDurumResponse> durumIlerlet(@AuthenticationPrincipal Jwt token,
-                                                              @PathVariable Long id) {
+                                                              @PathVariable Long id,
+                                                              @Valid @RequestBody DurumIlerletRequest istek) {
         Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
         Long calisanId = Long.valueOf(token.getSubject()); // Durumu değiştiren kişi (olayda taşınır)
         boolean patron = "PATRON".equals(token.getClaimAsString("rol"));
         List<String> tokenYetkileri = token.getClaimAsStringList("yetkiler"); // Patronda yok (null)
         Set<String> yetkiler = tokenYetkileri == null ? Set.of() : new HashSet<>(tokenYetkileri);
-        return ResponseEntity.ok(siparisService.durumIlerlet(dukkanId, calisanId, patron, yetkiler, id));
+        return ResponseEntity.ok(siparisService.durumIlerlet(dukkanId, calisanId, patron, yetkiler, id, istek));
+    }
+
+    // PUT /api/siparisler/{id}/durum/iptal -> siparişi iptal eder. Gövde: {"gerekce": "Müşteri vazgeçti"} (zorunlu).
+    // Patron ya da SIPARIS_IPTAL yetkili eleman. Teslim edilmiş ya da zaten iptal edilmişse 400.
+    @PutMapping("/{id}/durum/iptal")
+    @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_SIPARIS_IPTAL')")
+    public ResponseEntity<SiparisDurumResponse> iptalEt(@AuthenticationPrincipal Jwt token,
+                                                         @PathVariable Long id,
+                                                         @Valid @RequestBody SiparisIptalRequest istek) {
+        Long dukkanId = ((Number) token.getClaim("dukkanId")).longValue();
+        Long calisanId = Long.valueOf(token.getSubject());
+        return ResponseEntity.ok(siparisService.iptalEt(dukkanId, calisanId, id, istek));
     }
 
 }

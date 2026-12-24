@@ -68,6 +68,7 @@ public class SiparisMapper {
                 adres.getId(),
                 adresCevabi(adres),
                 siparis.getDurum(),
+                siparis.getIptalGerekcesi(),
                 siparis.getTahminiUcret(),
                 olcuyuAlan == null ? null : olcuyuAlan.getId(),
                 olcuyuAlan == null ? null : olcuyuAlan.getAd() + " " + olcuyuAlan.getSoyad(),

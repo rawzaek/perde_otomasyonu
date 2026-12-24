@@ -1,6 +1,7 @@
 package com.java.perde.siparis.durum;
 
 import com.java.perde.siparis.enums.SiparisDurumKodu;
+import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.enums.Yetki;
 
 /** Müşterinin talebi alındı; sıradaki adım ölçüye gitmek. */
@@ -22,7 +23,12 @@ public class TalepAlindiDurumu implements SiparisDurumu {
     }
 
     @Override
-    public SiparisDurumu sonraki() {
+    public boolean olcuDegistirilebilir() {
+        return true;
+    }
+
+    @Override
+    public SiparisDurumu sonraki(TeslimSekli teslimSekli) {
         return new OlcuBekliyorDurumu();
     }
 

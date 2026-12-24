@@ -11,10 +11,12 @@ import com.java.perde.katalog.service.KarKuraliService;
 import com.java.perde.katalog.service.UrunTuruService;
 import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.ortak.exception.KayitBulunamadiException;
+import com.java.perde.siparis.dto.request.DurumIlerletRequest;
 import com.java.perde.siparis.dto.request.KalemEkleRequest;
 import com.java.perde.siparis.dto.request.OlcuIstegi;
 import com.java.perde.siparis.dto.request.OlcuKaydetRequest;
 import com.java.perde.siparis.dto.request.SiparisKalemiIstegi;
+import com.java.perde.siparis.dto.request.SiparisIptalRequest;
 import com.java.perde.siparis.dto.request.SiparisOlusturRequest;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
 import com.java.perde.siparis.dto.response.SiparisOzetResponse;
@@ -179,7 +181,7 @@ public class SiparisServiceImpl implements SiparisService {
         SiparisKalemi kalem = siparisKalemiRepository.findByIdAndSiparisId(kalemId, siparisId)
                 .orElseThrow(() -> new KayitBulunamadiException("Kalem bulunamadı"));
         if (siparisKalemiRepository.findBySiparisId(siparisId).size() <= 1) {
-            // Kalemsiz sipariş olmaz; müşteri tamamen vazgeçtiyse sipariş iptal edilmeli (iptal Sprint 6)
+            // Kalemsiz sipariş olmaz; müşteri tamamen vazgeçtiyse sipariş iptal edilmeli
             throw new IsKuraliException("Siparişin son kalemi silinemez");
         }
         // Önce ölçüler (kaleme bağlılar), sonra kalemin kendisi silinir
@@ -226,8 +228,9 @@ public class SiparisServiceImpl implements SiparisService {
                 if (siparis.getDurum() != durum) {
                     continue; // Durum filtresi verildiyse sadece o durum
                 }
-            } else if (siparis.getDurum() == SiparisDurumKodu.TESLIM_EDILDI && !teslimEdilenler) {
-                continue; // Teslim edilenler varsayılan olarak gizli
+            } else if (siparis.bittiMi()
+                    && !(teslimEdilenler && siparis.getDurum() == SiparisDurumKodu.TESLIM_EDILDI)) {
+                continue; // Teslim ve iptal edilenler varsayılan olarak gizli
             }
             if (arama != null) {
                 String adSoyad = (siparis.getMusteri().getAd() + " " + siparis.getMusteri().getSoyad()).toLowerCase(TURKCE);
@@ -251,9 +254,9 @@ public class SiparisServiceImpl implements SiparisService {
         return cevapHazirla(siparis, kalemler, new ArrayList<>(), patron);
     }
 
-    // Karar notları: eleman teslim edilmiş siparişleri görmez; patron hepsini görür
+    // Karar notları: eleman teslim (ve iptal) edilmiş siparişleri görmez; patron hepsini görür
     private static boolean gorebilir(Siparis siparis, boolean patron) {
-        return patron || siparis.getDurum() != SiparisDurumKodu.TESLIM_EDILDI;
+        return patron || !siparis.bittiMi();
     }
 
     // ------------------------------------------------------------------ Durum (3. kart)
@@ -261,9 +264,14 @@ public class SiparisServiceImpl implements SiparisService {
     @Override
     @Transactional
     public SiparisDurumResponse durumIlerlet(Long dukkanId, Long calisanId, boolean patron, Set<String> yetkiler,
-                                             Long siparisId) {
+                                             Long siparisId, DurumIlerletRequest istek) {
         // Başka dükkanın siparişi de "bulunamadı" sayılır: var olduğu bile belli edilmez
-        Siparis siparis = dukkaninSiparisiniGetir(dukkanId, siparisId);
+        Siparis siparis = durumuDegisecekSiparis(dukkanId, siparisId);
+
+        // Kullanıcının ekranı eskiyse (sipariş bu arada değiştiyse) ilerletme; yoksa bir adım fazla atlardı
+        if (siparis.getDurum() != istek.beklenenDurum()) {
+            throw new IsKuraliException("Siparişin durumu değişmiş, sayfayı yenileyin");
+        }
 
         // Hangi yetkinin gerektiğini şu anki durum söyler (State). Son durumda null: aşağıda durumuIlerlet 400 verir.
         Yetki gerekenYetki = siparis.ilerletmeYetkisi();
@@ -283,14 +291,33 @@ public class SiparisServiceImpl implements SiparisService {
             }
         }
         SiparisDurumKodu oncekiDurum = siparis.getDurum();
-        siparis.durumuIlerlet(); // Kural durum sınıflarında; son durumdaysa burada 400 fırlar
+        siparis.durumuIlerlet(istek.teslimSekli()); // Kural durum sınıflarında; son durumdaysa burada 400 fırlar
         // save çağrılmaz: işlem içinde yüklenen kayıt değişince Hibernate işlem sonunda kendisi günceller
 
-        // Durum değişti duyurusu. Dinleyen @TransactionalEventListener kullanırsa kayıt kesinleşince çalışır;
-        // yukarıda hata fırlarsa buraya gelinmez, olay hiç yayınlanmaz.
+        return durumDegistiDuyur(siparis, siparisId, dukkanId, calisanId, oncekiDurum);
+    }
+
+    @Override
+    @Transactional
+    public SiparisDurumResponse iptalEt(Long dukkanId, Long calisanId, Long siparisId, SiparisIptalRequest istek) {
+        Siparis siparis = durumuDegisecekSiparis(dukkanId, siparisId);
+        SiparisDurumKodu oncekiDurum = siparis.getDurum();
+        siparis.iptalEt(istek.gerekce().trim()); // Teslim edilmiş ya da zaten iptalse burada 400 fırlar
+        return durumDegistiDuyur(siparis, siparisId, dukkanId, calisanId, oncekiDurum);
+    }
+
+    // Durumu değişecek siparişi satırı kilitleyerek okur (açıklaması repository'de)
+    private Siparis durumuDegisecekSiparis(Long dukkanId, Long siparisId) {
+        return siparisRepository.findKilitliByIdAndDukkanId(siparisId, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
+    }
+
+    // Durum değişti duyurusu ve cevabı. Dinleyen @TransactionalEventListener kullanırsa kayıt kesinleşince çalışır;
+    // öncesinde hata fırlarsa buraya gelinmez, olay hiç yayınlanmaz.
+    private SiparisDurumResponse durumDegistiDuyur(Siparis siparis, Long siparisId, Long dukkanId, Long calisanId,
+                                                   SiparisDurumKodu oncekiDurum) {
         olayYayinlayici.publishEvent(new SiparisDurumuDegisti(
                 siparisId, dukkanId, oncekiDurum, siparis.getDurum(), calisanId, Instant.now()));
-
         return siparisMapper.durumCevabi(siparis, oncekiDurum);
     }
 
