@@ -55,4 +55,7 @@ public interface SiparisService {
     // Dükkanın siparişi; yoksa ya da başka dükkanınsa "bulunamadı" (404).
     Siparis dukkaninSiparisiniGetir(Long dukkanId, Long siparisId);
 
+    // Aynısı, ama satırı işlem bitene kadar kilitler: çağıran bitirene kadar sipariş ilerletilemez ve iptal edilemez.
+    Siparis dukkaninSiparisiniKilitle(Long dukkanId, Long siparisId);
+
 }

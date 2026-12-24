@@ -38,6 +38,7 @@ import com.java.perde.siparis.olay.SiparisDurumuDegisti;
 import com.java.perde.siparis.repository.OlcuRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
+import com.java.perde.siparis.service.IlerletmeKontrolu;
 import com.java.perde.siparis.service.SiparisService;
 import com.java.perde.uyelik.entity.Adres;
 import com.java.perde.uyelik.entity.Musteri;
@@ -81,6 +82,9 @@ public class SiparisServiceImpl implements SiparisService {
     private final UrunTuruService urunTuruService;
     private final KarKuraliService karKuraliService;
     private final DahiliFiyatKalemiService dahiliFiyatKalemiService;
+
+    // İlerletmeden önce sorulan kontroller (ör. dikiş bitti mi). Spring, arayüzü uygulayan bütün sınıfları verir.
+    private final List<IlerletmeKontrolu> ilerletmeKontrolleri;
 
     private static final Locale TURKCE = Locale.forLanguageTag("tr");
 
@@ -266,7 +270,7 @@ public class SiparisServiceImpl implements SiparisService {
     public SiparisDurumResponse durumIlerlet(Long dukkanId, Long calisanId, boolean patron, Set<String> yetkiler,
                                              Long siparisId, DurumIlerletRequest istek) {
         // Başka dükkanın siparişi de "bulunamadı" sayılır: var olduğu bile belli edilmez
-        Siparis siparis = durumuDegisecekSiparis(dukkanId, siparisId);
+        Siparis siparis = dukkaninSiparisiniKilitle(dukkanId, siparisId);
 
         // Kullanıcının ekranı eskiyse (sipariş bu arada değiştiyse) ilerletme; yoksa bir adım fazla atlardı
         if (siparis.getDurum() != istek.beklenenDurum()) {
@@ -290,6 +294,11 @@ public class SiparisServiceImpl implements SiparisService {
                 throw new IsKuraliException("Ölçüsü girilmemiş kalemler var: " + String.join(", ", eksikler));
             }
         }
+        for (IlerletmeKontrolu kontrol : ilerletmeKontrolleri) {
+            kontrol.engel(siparisId).ifPresent(sebep -> {
+                throw new IsKuraliException(sebep);
+            });
+        }
         SiparisDurumKodu oncekiDurum = siparis.getDurum();
         siparis.durumuIlerlet(istek.teslimSekli()); // Kural durum sınıflarında; son durumdaysa burada 400 fırlar
         // save çağrılmaz: işlem içinde yüklenen kayıt değişince Hibernate işlem sonunda kendisi günceller
@@ -300,16 +309,10 @@ public class SiparisServiceImpl implements SiparisService {
     @Override
     @Transactional
     public SiparisDurumResponse iptalEt(Long dukkanId, Long calisanId, Long siparisId, SiparisIptalRequest istek) {
-        Siparis siparis = durumuDegisecekSiparis(dukkanId, siparisId);
+        Siparis siparis = dukkaninSiparisiniKilitle(dukkanId, siparisId);
         SiparisDurumKodu oncekiDurum = siparis.getDurum();
         siparis.iptalEt(istek.gerekce().trim()); // Teslim edilmiş ya da zaten iptalse burada 400 fırlar
         return durumDegistiDuyur(siparis, siparisId, dukkanId, calisanId, oncekiDurum);
-    }
-
-    // Durumu değişecek siparişi satırı kilitleyerek okur (açıklaması repository'de)
-    private Siparis durumuDegisecekSiparis(Long dukkanId, Long siparisId) {
-        return siparisRepository.findKilitliByIdAndDukkanId(siparisId, dukkanId)
-                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
     }
 
     // Durum değişti duyurusu ve cevabı. Dinleyen @TransactionalEventListener kullanırsa kayıt kesinleşince çalışır;
@@ -328,6 +331,13 @@ public class SiparisServiceImpl implements SiparisService {
     @Transactional(readOnly = true) // Çağıranın açık işlemi varsa ona katılır, yenisini açmaz
     public Siparis dukkaninSiparisiniGetir(Long dukkanId, Long siparisId) {
         return siparisRepository.findByIdAndDukkanId(siparisId, dukkanId)
+                .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
+    }
+
+    @Override
+    @Transactional
+    public Siparis dukkaninSiparisiniKilitle(Long dukkanId, Long siparisId) {
+        return siparisRepository.findKilitliByIdAndDukkanId(siparisId, dukkanId)
                 .orElseThrow(() -> new KayitBulunamadiException("Sipariş bulunamadı"));
     }
 

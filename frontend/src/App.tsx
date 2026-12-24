@@ -5,6 +5,7 @@ import Yerlesim from './bilesenler/Yerlesim.tsx'
 import OturumSaglayici from './oturum/OturumSaglayici.tsx'
 import AnaSayfa from './sayfalar/AnaSayfa.tsx'
 import DavetKoduSayfasi from './sayfalar/DavetKoduSayfasi.tsx'
+import DikisIsleriSayfasi from './sayfalar/DikisIsleriSayfasi.tsx'
 import DukkanEkleSayfasi from './sayfalar/DukkanEkleSayfasi.tsx'
 import FiyatListemSayfasi from './sayfalar/FiyatListemSayfasi.tsx'
 import GirisSayfasi from './sayfalar/GirisSayfasi.tsx'
@@ -55,6 +56,7 @@ export default function App() {
               </Route>
               <Route element={<KorumaliAlan roller={['TERZI']} />}>
                 {/* Yalnız terzinin ekranları */}
+                <Route path="dikis-isleri" element={<DikisIsleriSayfasi />} />
                 <Route path="fiyat-listem" element={<FiyatListemSayfasi />} />
                 <Route path="dukkan-ekle" element={<DukkanEkleSayfasi />} />
               </Route>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { dikisTalebiGetir, type DikisTalebi } from '../api/dikisTalebi.ts'
 import { alanHatalariListesi, hataMesaji } from '../api/istemci.ts'
 import { katalogSecim, tl, type KatalogSecim } from '../api/katalog.ts'
 import {
@@ -8,6 +9,7 @@ import {
   type SiparisDurumResponse, type SiparisKalemiResponse, type SiparisResponse,
 } from '../api/siparis.ts'
 import Alan from '../bilesenler/Alan.tsx'
+import DikisTalebiKutusu from '../bilesenler/DikisTalebiKutusu.tsx'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import KumasOrnegi from '../bilesenler/KumasOrnegi.tsx'
 import { ornekAdi } from '../bilesenler/kumasGorunumu.ts'
@@ -52,6 +54,8 @@ export default function SiparisDetaySayfasi() {
   const git = useNavigate()
   const { kullanici, yetkiVar } = useOturum()
   const [siparis, setSiparis] = useState<SiparisResponse | null>(null)
+  // Siparişin dikiş talebi: yüklenene kadar undefined, terziye gönderilmediyse null
+  const [dikis, setDikis] = useState<DikisTalebi | null>()
   const [hata, setHata] = useState<string | null>(null)
   // Başarı mesajı; yeni sipariş sayfasından gelindiyse 'oluşturuldu' ile başlar
   const [mesaj, setMesaj] = useState<string | null>(
@@ -67,11 +71,12 @@ export default function SiparisDetaySayfasi() {
 
   const patron = kullanici?.rol === 'PATRON'
 
-  // Siparişi arka uçtan (yeniden) yükler
+  // Siparişi ve dikiş talebini arka uçtan (yeniden) yükler
   const yukle = useCallback(() => {
     siparisGetir(siparisId)
       .then((s) => { setSiparis(s); setHata(null) })
       .catch((e) => setHata(hataMesaji(e, 'Sipariş yüklenemedi.')))
+    dikisTalebiGetir(siparisId).then(setDikis).catch(() => {}) // Asıl hatayı siparişin kendi isteği gösterir
   }, [siparisId])
   useEffect(yukle, [yukle])
 
@@ -91,6 +96,11 @@ export default function SiparisDetaySayfasi() {
   // Bu kullanıcı hangi düğmeleri görecek: arka uçtaki kuralların aynısı (asıl kontrolü yine arka uç yapar)
   const ilerletebilir = durum.ilerletYetkisi !== null && (patron || yetkiVar(durum.ilerletYetkisi))
   const iptalEdebilir = !bittiMi(siparis.durum) && yetkiVar('SIPARIS_IPTAL')
+  // Terzideki dikiş bitmeden sipariş ilerletilemez (arka uç da engeller)
+  const dikisSuruyor = dikis?.durum === 'BEKLIYOR' || dikis?.durum === 'KABUL_EDILDI'
+  // Dikilecek toplam kumaş; stor, jaluzi ve kornişte dikiş yoktur
+  const dikilecekMetre = siparis.kalemler.filter((k) => k.aile === 'KUMASLI').reduce((t, k) => t + (k.kumasMetresi ?? 0), 0)
+  const terziyeGonderilebilir = dikis === null && patron && siparis.durum === 'HAZIRLANIYOR' && dikilecekMetre > 0
   // İşi alan belliyse ölçü ve kalem değişikliğini yalnız o ve patron yapar.
   const isiBaskasiAldi = !patron && siparis.olcuyuAlanId != null && siparis.olcuyuAlanId !== kullanici?.id
   const olcuGirebilir = olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && yetkiVar('OLCU_GIRME_DUZENLEME')
@@ -115,6 +125,7 @@ export default function SiparisDetaySayfasi() {
       setHata(alanHatalariListesi(e)[0] ?? hataMesaji(e, 'Durum değiştirilemedi.'))
       // Başkası değiştirmiş olabilir: güncel hali getir (hata mesajı ekranda kalsın)
       siparisGetir(siparisId).then(setSiparis).catch(() => {})
+      dikisTalebiGetir(siparisId).then(setDikis).catch(() => {})
     } finally {
       setIlerletiliyor(false)
     }
@@ -260,13 +271,17 @@ export default function SiparisDetaySayfasi() {
               : <p className="buyuk-tutar">{tl(siparis.tahminiUcret)}</p>}
           </div>
           {maliyet && <MaliyetDagilimi {...maliyet} />}
+          {(dikis || terziyeGonderilebilir) && (
+            <DikisTalebiKutusu siparisId={siparisId} talep={dikis ?? null} kumasMetresi={dikilecekMetre} patron={patron}
+              degisti={yukle} />
+          )}
           {iptalAcik && iptalEdebilir ? (
             <IptalFormu gonderiliyor={ilerletiliyor} vazgec={() => setIptalAcik(false)}
               iptalEt={(gerekce) => durumDegistir(() => siparisIptal(siparisId, gerekce))} />
           ) : (
             <>
               {ilerletebilir && durum.ilerlet.map((d) => (
-                <button key={d.yazi} type="button" className="dugme ana" disabled={ilerletiliyor}
+                <button key={d.yazi} type="button" className="dugme ana" disabled={ilerletiliyor || dikisSuruyor}
                   onClick={() => durumDegistir(() => durumIlerlet(siparisId, siparis.durum, d.teslimSekli))}>
                   {ilerletiliyor ? 'Kaydediliyor…' : d.yazi}
                 </button>

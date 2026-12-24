@@ -32,12 +32,13 @@ kullanıldığı için gerekmez.
 | Ana sayfa (sipariş kartelası, aşamalar, en uzun bekleyenler, son açılanlar; terzide dükkanları, eksik fiyatları ve fiyat özeti) | giriş yapan | `GET /api/ben`, `GET /api/siparisler`, `GET /api/terzi/fiyat-listeleri` |
 | Siparişler (renkli durum süzgeçleri, müşteri ve sipariş no araması) | patron ve sipariş üzerinde iş yapabilen eleman (`SIPARIS_GOREN_YETKILER`) | `GET /api/siparisler?durum=&musteri=` |
 | Yeni sipariş (müşteri + adres + kalemler, isteğe bağlı tahmini ölçü) | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `GET /api/musteri`, `GET /api/katalog/secim`, `POST /api/siparisler` |
-| Sipariş detayı (evde ölçü, kalem ekle/sil, durum ilerlet, iptal) | siparişleri gören | `GET /api/siparisler/{id}`, `PUT .../kalemler/{kalemId}/olculer`, `POST`/`DELETE .../kalemler`, `PUT .../durum/ilerlet`, `PUT .../durum/iptal` |
+| Sipariş detayı (evde ölçü, kalem ekle/sil, durum ilerlet, iptal, dikişi terzilere gönderme) | siparişleri gören | `GET /api/siparisler/{id}`, `PUT .../kalemler/{kalemId}/olculer`, `POST`/`DELETE .../kalemler`, `PUT .../durum/ilerlet`, `PUT .../durum/iptal`, `GET`/`POST`/`DELETE .../dikis-talebi` (gönderme ve geri çekme yalnız patron) |
 | Kumaş, stor/jaluzi ve korniş fotoğrafı (katalogda ekleme/silme, sipariş formunda görme) | ekleme ve silme patron; görme ayrıca `SIPARIS_OLUSTURMA` ya da `OLCU_GIRME_DUZENLEME` yetkili eleman | `PUT`/`DELETE`/`GET /api/katalog/{kumaslar\|stor-jaluzi-modelleri\|kornis-modelleri}/{id}/gorsel` |
 | Katalog (8 sekme) | patron | `/api/katalog/tedarikciler`, `urun-turleri`, `kumaslar`, `kornis-modelleri`, `stor-jaluzi-modelleri`, `kornis-tipleri`, `dahili-fiyatlar`, `kar-kurallari/{urunTuruId}` |
 | Davet kodu | patron | `POST /api/davet` |
 | Müşteriler (çok adresli kayıt + liste/arama, "Sipariş aç") | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `POST /api/musteri`, `GET /api/musteri?ad=` |
 | Terziler (bağlı terziler ve bu dükkana verdikleri fiyatlar, yalnız görme) | patron | `GET /api/dukkan/terziler` |
+| İşlerim (yeni dikiş işleri, dikilenler, bitenler; kabul et, dikiş bitti) | terzi | `GET /api/terzi/dikis-isleri`, `PUT .../{id}/kabul`, `PUT .../{id}/tamamla` |
 | Fiyat listem (ana liste ve dükkanlara özel listeler; iş ekle/düzenle/sil, ana listeden kopyala) | terzi | `GET /api/terzi/fiyat-listeleri`, `POST`/`PUT`/`DELETE /api/terzi/fiyat-kalemleri`, `POST /api/terzi/dukkanlar/{id}/fiyat-listesi/kopyala` |
 | Dükkan ekle | terzi | `POST /api/terzi/dukkan-ekle` |
 

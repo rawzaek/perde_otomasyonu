@@ -289,6 +289,8 @@ button, summary { cursor: pointer; }
 .ozet-kutusu .dugme { white-space: normal; }
 .ozet-kutusu .bildirim { margin: 0; }
 .iptal-formu { display: grid; gap: 12px; }
+.dikis-kutusu, .dikis-kutusu form { display: grid; gap: 12px; }
+.dikis-kutusu { padding-top: 16px; border-top: 1px solid var(--cizgi); }
 .buyuk-tutar { font-size: 32px; font-stretch: 116%; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 
 /* Çizgiyle ayrılan sade satır (katalog listeleri, eski kodlar) */
@@ -555,6 +557,7 @@ h2 + .siparis-kalemi { margin-top: 8px; }
 /* Patronun terzileri: her terzinin adı, telefonu ve fiyat tablosu */
 .terziler { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 40px 48px; }
 .terziler article { padding-top: 16px; border-top: 1px solid var(--cizgi); }
+.terziler h3 { margin-top: 14px; }
 .adres-grubu { display: grid; gap: 16px; padding-top: 18px; border-top: 1px solid var(--cizgi); }
 .adres-grubu > legend { float: left; width: 100%; font-size: 17px; font-weight: 650; }
 

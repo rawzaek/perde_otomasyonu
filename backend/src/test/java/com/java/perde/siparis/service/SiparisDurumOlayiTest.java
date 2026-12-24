@@ -16,10 +16,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -47,6 +50,9 @@ class SiparisDurumOlayiTest {
     private SiparisMapper siparisMapper;
     @Mock
     private ApplicationEventPublisher olayYayinlayici;
+
+    @Spy // Kontrol eklenmezse sipariş serbestçe ilerler
+    private List<IlerletmeKontrolu> kontroller = new ArrayList<>();
 
     @InjectMocks // Yukarıdaki sahte nesneleri servise verir
     private SiparisServiceImpl servis;
@@ -83,6 +89,17 @@ class SiparisDurumOlayiTest {
         verify(olayYayinlayici).publishEvent(yakalanan.capture());
         assertEquals(SiparisDurumKodu.HAZIRLANIYOR, yakalanan.getValue().eskiDurum());
         assertEquals(SiparisDurumKodu.IPTAL_EDILDI, yakalanan.getValue().yeniDurum());
+    }
+
+    @Test
+    void engelVarsaIlerletilmez() {
+        Siparis siparis = kayitliSiparis(SiparisDurumKodu.ONAY_BEKLIYOR);
+        kontroller.add(id -> Optional.of("Dikiş bitmedi"));
+
+        IsKuraliException hata = assertThrows(IsKuraliException.class, () -> servis.durumIlerlet(
+                DUKKAN, CALISAN, true, Set.of(), SIPARIS, istek(SiparisDurumKodu.ONAY_BEKLIYOR)));
+        assertEquals("Dikiş bitmedi", hata.getMessage());
+        assertEquals(SiparisDurumKodu.ONAY_BEKLIYOR, siparis.getDurum());
     }
 
     @Test

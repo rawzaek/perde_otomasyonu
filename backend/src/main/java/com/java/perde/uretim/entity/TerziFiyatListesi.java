@@ -1,5 +1,6 @@
 package com.java.perde.uretim.entity;
 
+import com.java.perde.katalog.enums.HesapBirimi;
 import com.java.perde.ortak.Kopyalanabilir;
 import com.java.perde.ortak.entity.BaseEntity;
 import com.java.perde.uyelik.entity.Dukkan;
@@ -17,8 +18,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Terzinin iş fiyatları. Dükkanı boş olan liste terzinin ana listesidir; terzi bir dükkana bağlanınca
@@ -50,6 +53,14 @@ public class TerziFiyatListesi extends BaseEntity implements Kopyalanabilir<Terz
         kopya.terzi = terzi;
         kalemler.forEach(k -> kopya.kalemEkle(k.kopyala()));
         return kopya;
+    }
+
+    /** Metre başı dikiş fiyatı: adı "Dikiş" olan iş. Girilmemişse ya da birimi metre değilse boş. */
+    public Optional<BigDecimal> dikisFiyati() {
+        return kalemler.stream()
+                .filter(k -> k.getAd().equalsIgnoreCase("Dikiş") && k.getHesapBirimi() == HesapBirimi.METRE)
+                .map(TerziFiyatKalemi::getBirimFiyat)
+                .findFirst();
     }
 
     /** Verilen listedeki, burada aynı adla bulunmayan kalemlerin kopyasını ekler; var olan fiyatlara dokunmaz. */

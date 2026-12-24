@@ -16,6 +16,7 @@ const menu: MenuOgesi[] = [
   { yol: '/katalog', ad: 'Katalog', simge: 'kartela', roller: ['PATRON'] },
   { yol: '/terziler', ad: 'Terziler', simge: 'cetvel', roller: ['PATRON'] },
   { yol: '/davet', ad: 'Davet kodu', simge: 'bilet', roller: ['PATRON'] },
+  { yol: '/dikis-isleri', ad: 'İşlerim', simge: 'cetvel', roller: ['TERZI'] },
   { yol: '/fiyat-listem', ad: 'Fiyat listem', simge: 'fis', roller: ['TERZI'] },
   { yol: '/dukkan-ekle', ad: 'Dükkan ekle', simge: 'dukkan', roller: ['TERZI'] },
 ]
