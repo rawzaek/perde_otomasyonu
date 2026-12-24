@@ -14,7 +14,9 @@ const menu: MenuOgesi[] = [
   { yol: '/siparisler', ad: 'Siparişler', simge: 'fis', roller: ['PATRON', 'ELEMAN'], yetki: SIPARIS_GOREN_YETKILER },
   { yol: '/musteri', ad: 'Müşteriler', simge: 'kisiler', roller: ['PATRON', 'ELEMAN'], yetki: 'SIPARIS_OLUSTURMA' },
   { yol: '/katalog', ad: 'Katalog', simge: 'kartela', roller: ['PATRON'] },
+  { yol: '/terziler', ad: 'Terziler', simge: 'cetvel', roller: ['PATRON'] },
   { yol: '/davet', ad: 'Davet kodu', simge: 'bilet', roller: ['PATRON'] },
+  { yol: '/fiyat-listem', ad: 'Fiyat listem', simge: 'fis', roller: ['TERZI'] },
   { yol: '/dukkan-ekle', ad: 'Dükkan ekle', simge: 'dukkan', roller: ['TERZI'] },
 ]
 

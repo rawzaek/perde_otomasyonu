@@ -37,6 +37,8 @@ kullanıldığı için gerekmez.
 | Katalog (8 sekme) | patron | `/api/katalog/tedarikciler`, `urun-turleri`, `kumaslar`, `kornis-modelleri`, `stor-jaluzi-modelleri`, `kornis-tipleri`, `dahili-fiyatlar`, `kar-kurallari/{urunTuruId}` |
 | Davet kodu | patron | `POST /api/davet` |
 | Müşteriler (çok adresli kayıt + liste/arama, "Sipariş aç") | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `POST /api/musteri`, `GET /api/musteri?ad=` |
+| Terziler (bağlı terziler ve bu dükkana verdikleri fiyatlar, yalnız görme) | patron | `GET /api/dukkan/terziler` |
+| Fiyat listem (ana liste ve dükkanlara özel listeler; iş ekle/düzenle/sil, ana listeden kopyala) | terzi | `GET /api/terzi/fiyat-listeleri`, `POST`/`PUT`/`DELETE /api/terzi/fiyat-kalemleri`, `POST /api/terzi/dukkanlar/{id}/fiyat-listesi/kopyala` |
 | Dükkan ekle | terzi | `POST /api/terzi/dukkan-ekle` |
 
 Menü ve sayfa erişimi backend'deki `@PreAuthorize` kurallarıyla aynıdır; asıl kontrolü yine backend yapar.

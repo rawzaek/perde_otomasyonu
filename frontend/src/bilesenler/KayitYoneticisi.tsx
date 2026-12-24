@@ -40,6 +40,8 @@ type Ozellikler<T extends { id: number; gorselVar?: boolean }> = {
   ekle: (veri: Record<string, unknown>) => Promise<T>
   /** Arka uçta güncelleme ucu yoksa verilmez; o zaman "Düzenle" düğmesi çıkmaz. */
   guncelle?: (id: number, veri: Record<string, unknown>) => Promise<unknown>
+  /** Arka uçta silme ucu yoksa verilmez; o zaman "Sil" düğmesi çıkmaz. */
+  sil?: (id: number) => Promise<unknown>
   /** Listede bir satırın nasıl görüneceği. */
   satir: (kayit: T) => ReactNode
   /** Düzenlenecek kaydı form değerlerine çevirir. */
@@ -54,9 +56,9 @@ type Ozellikler<T extends { id: number; gorselVar?: boolean }> = {
 }
 
 /**
- * Katalog kayıtları için ortak liste + ekleme/düzenleme formu. Alanlar tanım listesinden
+ * Katalog kayıtları ve terzi fiyatları için ortak liste + ekleme/düzenleme formu. Alanlar tanım listesinden
  * üretilir; sayı alanları gönderilirken sayıya çevrilir, boş bırakılanlar null gider.
- * Arka uçta silme ucu olmadığı için silme düğmesi yoktur.
+ * Silme iki adımlıdır: "Sil"e basınca aynı satırda onay istenir.
  */
 export default function KayitYoneticisi<T extends { id: number; gorselVar?: boolean }>(o: Ozellikler<T>) {
   const { yukle, ornekli } = o
@@ -76,6 +78,8 @@ export default function KayitYoneticisi<T extends { id: number; gorselVar?: bool
   // Fotoğraf değiştikçe artar; ekrandaki fotoğraflar yeniden indirilsin diye key olarak kullanılır
   const [gorselSurumu, setGorselSurumu] = useState(0)
   const [arama, setArama] = useState('')
+  // Silme onayı beklenen kaydın id'si
+  const [silinecek, setSilinecek] = useState<number | null>(null)
 
   // Listeyi arka uçtan yeniden yükler
   const yenile = useCallback(() => {
@@ -96,8 +100,25 @@ export default function KayitYoneticisi<T extends { id: number; gorselVar?: bool
     setHata(null)
     setAlanHatalari({})
     setGorsel(null)
+    setSilinecek(null)
     setDuzenlenen(kayit ? kayit.id : null)
     setVeri(kayit && o.formaCevir ? o.formaCevir(kayit) : o.bosKayit)
+  }
+
+  // Onaylanan kaydı siler ve listeyi yeniler
+  async function kaydiSil(id: number) {
+    setHata(null)
+    setGonderiliyor(true)
+    try {
+      await o.sil?.(id)
+      setSilinecek(null)
+      yenile()
+      o.degisti?.()
+    } catch (err) {
+      setHata(hataMesaji(err, 'Silinemedi.'))
+    } finally {
+      setGonderiliyor(false)
+    }
   }
 
   // Seçilen fotoğrafı yükler ya da kaldırılanı siler; dokunulmadıysa bir şey yapmaz
@@ -169,6 +190,21 @@ export default function KayitYoneticisi<T extends { id: number; gorselVar?: bool
         Düzenle
       </button>
     )
+
+  // Kaydın "Sil" düğmesi; basınca yerine onay düğmeleri gelir
+  const silDugmesi = (k: T) => o.sil && (silinecek === k.id ? (
+    <>
+      <button type="button" className="dugme kucuk tehlike" autoFocus disabled={gonderiliyor} onClick={() => kaydiSil(k.id)}>
+        Evet, sil
+      </button>
+      <button type="button" className="dugme kucuk" onClick={() => setSilinecek(null)}>Vazgeç</button>
+    </>
+  ) : (
+    <button type="button" className="dugme kucuk tehlike" onClick={() => setSilinecek(k.id)}>
+      <Simge ad="cop" />
+      Sil
+    </button>
+  ))
 
   return (
     <div>
@@ -257,7 +293,10 @@ export default function KayitYoneticisi<T extends { id: number; gorselVar?: bool
           {gorunenler.map((k) => (
             <li key={k.id} className="sade-satir">
               <div>{o.satir(k)}</div>
-              {duzenleDugmesi(k)}
+              {/* Form açıkken silinmez: düzenlenen kayıt altından silinmesin */}
+              {o.sil
+                ? !formAcik && <div className="dugmeler">{silinecek !== k.id && duzenleDugmesi(k)}{silDugmesi(k)}</div>
+                : duzenleDugmesi(k)}
             </li>
           ))}
         </ul>

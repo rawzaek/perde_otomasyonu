@@ -534,6 +534,9 @@ h2 + .siparis-kalemi { margin-top: 8px; }
   display: grid; place-items: center; width: 52px; height: 52px; border-radius: var(--kose);
   background: var(--pudra); color: var(--murekkep); font-stretch: 115%; font-weight: 700;
 }
+/* Patronun terzileri: her terzinin adı, telefonu ve fiyat tablosu */
+.terziler { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 40px 48px; }
+.terziler article { padding-top: 16px; border-top: 1px solid var(--cizgi); }
 .adres-grubu { display: grid; gap: 16px; padding-top: 18px; border-top: 1px solid var(--cizgi); }
 .adres-grubu > legend { float: left; width: 100%; font-size: 17px; font-weight: 650; }
 
@@ -595,6 +598,8 @@ h2 + .siparis-kalemi { margin-top: 8px; }
     flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 0;
     font-size: 13px; letter-spacing: -0.01em; white-space: nowrap;
   }
+  /* Patronun altı bağlantısı dar telefonda da sığsın */
+  .menu:has(a:nth-child(6)) a { font-size: clamp(11.5px, 3.3vw, 14px); }
   .icerik { padding-top: 22px; }
 
   /* Tema düğmesi üst çubukta, "Çıkış"ın solunda durur */
