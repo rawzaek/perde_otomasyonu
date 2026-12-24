@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import { HESAP_BIRIMI_ADI, tl, type HesapBirimi } from '../api/katalog.ts'
 import {
-  anaListedenKopyala, fiyatEkle, fiyatGuncelle, fiyatListelerim, fiyatSil,
+  anaListedenKopyala, eksikIsler, fiyatEkle, fiyatGuncelle, fiyatListelerim, fiyatSil,
   type TerziFiyatKalemi, type TerziFiyatListesi,
 } from '../api/terziFiyat.ts'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
@@ -19,13 +20,15 @@ const ALANLAR: AlanTanimi[] = [
 
 /**
  * Terzinin iş fiyatları: bir ana liste ve bağlı olduğu her dükkan için ayrı bir liste.
+ * Açık liste adreste (?dukkan=...) durur; ana sayfadaki kartlar buraya bağlanır. ?yeni=1 ekleme formunu açık getirir.
  * Terzi bir dükkana bağlanınca arka uç ana listeyi o dükkana kopyalar; listeler sonra birbirini etkilemez.
  */
 export default function FiyatListemSayfasi() {
   // Bütün listeler (ilki ana liste); yüklenene kadar boş
   const [listeler, setListeler] = useState<TerziFiyatListesi[]>([])
   // Açık listenin dükkanı; null: ana liste
-  const [dukkanId, setDukkanId] = useState<number | null>(null)
+  const [parametreler, setParametreler] = useSearchParams()
+  const dukkanId = Number(parametreler.get('dukkan')) || null
   // Kopyalamadan sonra artar; liste yeniden yüklensin diye key'de kullanılır
   const [surum, setSurum] = useState(0)
   const [mesaj, setMesaj] = useState<string | null>(null)
@@ -36,18 +39,19 @@ export default function FiyatListemSayfasi() {
   const yukle = useCallback(async () => {
     const gelen = await fiyatListelerim()
     setListeler(gelen)
-    return gelen.find((l) => l.dukkanId === dukkanId)?.kalemler ?? []
-  }, [dukkanId])
+    const bulunan = gelen.find((l) => l.dukkanId === dukkanId)
+    // Adresteki dükkan terziye bağlı değilse ana listeye dönülür
+    if (!bulunan) setParametreler({}, { replace: true })
+    return bulunan?.kalemler ?? []
+  }, [dukkanId, setParametreler])
 
   const acik = listeler.find((l) => l.dukkanId === dukkanId)
   const anaListe = listeler.find((l) => l.dukkanId === null)
   // Ana listede olup açık dükkanın listesinde olmayan işler
-  const eksikler = anaListe && acik && dukkanId !== null
-    ? anaListe.kalemler.filter((a) => !acik.kalemler.some((k) => k.ad === a.ad))
-    : []
+  const eksikler = anaListe && acik && dukkanId !== null ? eksikIsler(anaListe.kalemler, acik.kalemler) : []
 
   function listeSec(id: number | null) {
-    setDukkanId(id)
+    setParametreler(id === null ? {} : { dukkan: String(id) }, { replace: true })
     setMesaj(null)
     setHata(null)
   }
@@ -107,6 +111,7 @@ export default function FiyatListemSayfasi() {
       <KayitYoneticisi<TerziFiyatKalemi>
         key={`${dukkanId ?? 'ana'}/${surum}`}
         yeniEtiketi="İş ekle"
+        formAcikBasla={parametreler.get('yeni') === '1'}
         alanlar={ALANLAR}
         bosKayit={{ ad: '', birimFiyat: '', hesapBirimi: '' }}
         yukle={yukle}

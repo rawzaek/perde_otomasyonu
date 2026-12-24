@@ -12,6 +12,7 @@ import Simge from '../bilesenler/Simge.tsx'
 import { BeklemeSuresi, DurumRozeti } from '../bilesenler/SiparisDurumu.tsx'
 import SiparisKartelasi from '../bilesenler/SiparisKartelasi.tsx'
 import TarihSaat from '../bilesenler/TarihSaat.tsx'
+import TerziPanosu from '../bilesenler/TerziPanosu.tsx'
 import { useSiparisKumaslari, type SiparisKumasi } from '../bilesenler/useSiparisKumaslari.ts'
 import { useOturum } from '../oturum/baglam.ts'
 
@@ -23,11 +24,12 @@ const LISTE_UZUNLUGU = 5
 // Fiyatı hesaplanmış siparişlerin tahmini toplamı
 const toplamUcret = (liste: SiparisOzetResponse[]) => liste.reduce((toplam, s) => toplam + (s.tahminiUcret ?? 0), 0)
 
-/** Ana sayfa. Siparişleri görebilenler sipariş panosunu, diğerleri tarih ve kendi bilgilerini görür. */
+/** Ana sayfa. Terzi kendi panosunu, siparişleri görebilenler sipariş panosunu, diğerleri tarih ve kendi bilgilerini görür. */
 export default function AnaSayfa() {
   const { kullanici, yetkiVar } = useOturum()
   if (!kullanici) return null
-  const siparisGorur = kullanici.rol !== 'TERZI' && yetkiVar(SIPARIS_GOREN_YETKILER)
+  if (kullanici.rol === 'TERZI') return <TerziPanosu />
+  const siparisGorur = yetkiVar(SIPARIS_GOREN_YETKILER)
 
   return (
     <>
@@ -51,7 +53,7 @@ export default function AnaSayfa() {
   )
 }
 
-// Sipariş görmeyen kullanıcılar (terzi ve yetkisi olmayan eleman): karşılama ve takvim
+// Sipariş görme yetkisi olmayan eleman: karşılama ve takvim
 function KarsilamaPanosu() {
   const { kullanici, yetkiVar } = useOturum()
   if (!kullanici) return null
@@ -66,15 +68,8 @@ function KarsilamaPanosu() {
           </p>
         </div>
         {/* Siparişleri göremeyen ama sipariş açabilen eleman için kısayollar */}
-        {kullanici.rol !== 'TERZI' && yetkiVar('SIPARIS_OLUSTURMA') && <KisayolDugmeleri />}
-        {/* Terzi önce bir dükkana bağlanır */}
-        {kullanici.rol === 'TERZI' && (
-          <Link to="/dukkan-ekle" className="dugme ana"><Simge ad="dukkan" />Dükkan ekle</Link>
-        )}
+        {yetkiVar('SIPARIS_OLUSTURMA') && <KisayolDugmeleri />}
       </div>
-      {kullanici.rol === 'TERZI' && (
-        <p className="tanitim">Bir dükkanla çalışmak için patronun verdiği terzi kodunu “Dükkan ekle” ekranına girin.</p>
-      )}
       <TarihSaat />
     </>
   )

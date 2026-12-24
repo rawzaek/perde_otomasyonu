@@ -49,6 +49,8 @@ type Ozellikler<T extends { id: number; gorselVar?: boolean }> = {
   /** Bu satır düzenlenebilir mi (ör. hazır korniş tipleri değil). */
   duzenlenebilir?: (kayit: T) => boolean
   yeniEtiketi: string
+  /** true ise ekleme formu açık gelir. */
+  formAcikBasla?: boolean
   /** Verilirse kayıtlar kumaş örnekli kartlar olarak çizilir ve arama kutusu çıkar. */
   ornekli?: OrnekTanimi<T>
   /** Liste değişince üst bileşene haber verir (ör. tedarikçi seçeneklerini yenilemek için). */
@@ -66,7 +68,7 @@ export default function KayitYoneticisi<T extends { id: number; gorselVar?: bool
   const [kayitlar, setKayitlar] = useState<T[]>([])
   const [yukleniyor, setYukleniyor] = useState(true)
   // undefined: form kapalı, null: yeni kayıt, sayı: düzenlenen kaydın id'si
-  const [duzenlenen, setDuzenlenen] = useState<number | null | undefined>(undefined)
+  const [duzenlenen, setDuzenlenen] = useState<number | null | undefined>(o.formAcikBasla ? null : undefined)
   // Açık formdaki değerler
   const [veri, setVeri] = useState<Veri>(o.bosKayit)
   const [hata, setHata] = useState<string | null>(null)

@@ -435,11 +435,29 @@ button, summary { cursor: pointer; }
 .iki-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 28px 48px; }
 .liste-basligi { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
 
-/* Elemanın yetkileri ve terzinin tanıtım yazısı */
+/* Terzinin ana sayfası: ilk adımlar, dükkan kartları ve fiyat özeti */
+.ilk-adimlar { margin-bottom: 30px; padding: 22px; border-radius: var(--kose); background: var(--ton); }
+.ilk-adimlar li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-top: 18px; }
+.adim-no {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: var(--kose);
+  background: var(--dolgu); color: #fff; font-weight: 700;
+}
+.ilk-adimlar .bitti .adim-no { background: var(--basari-zemin); color: var(--basari); }
+.terzi-panosu { margin-top: 30px; }
+.dukkan-kartlari { display: grid; gap: 8px; }
+.dukkan-kartlari a {
+  display: grid; gap: 4px; padding: 16px 18px; border-radius: var(--kose);
+  background: var(--ton); color: var(--yazi); text-decoration: none; transition: filter 0.2s;
+}
+.dukkan-kartlari a:hover { filter: brightness(0.95); }
+.dukkan-adi { display: flex; justify-content: space-between; gap: 10px; font-size: 18px; font-weight: 650; }
+.fiyat-satiri { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; border-top: 1px solid var(--cizgi); }
+.fiyat-satiri small { color: var(--soluk); font-size: 15px; }
+
+/* Elemanın yetkileri */
 .yetki-bolumu { display: grid; gap: 14px; margin-top: 44px; }
 .etiketler { display: flex; flex-wrap: wrap; gap: 8px; }
 .etiketler li { padding: 7px 12px; border-radius: var(--kose); background: var(--ton); }
-.tanitim { max-width: 62ch; margin-bottom: 26px; }
 
 /* Tarih, saat ve takvim (sipariş görmeyen kullanıcıların ana sayfasında) */
 .tarih-saat { width: min(100%, 340px); padding: 22px; border-radius: var(--kose); background: var(--ton); }

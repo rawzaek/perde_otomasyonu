@@ -29,7 +29,7 @@ kullanıldığı için gerekmez.
 |---|---|---|
 | Giriş | herkes | `POST /api/giris` |
 | Kayıt: dükkan aç / davet koduyla katıl / terzi | herkes | `POST /api/kayit/dukkan`, `/katil`, `/terzi` (ardından otomatik giriş) |
-| Ana sayfa (sipariş kartelası, aşamalar, en uzun bekleyenler, son açılanlar) | giriş yapan | `GET /api/ben`, `GET /api/siparisler` |
+| Ana sayfa (sipariş kartelası, aşamalar, en uzun bekleyenler, son açılanlar; terzide dükkanları, eksik fiyatları ve fiyat özeti) | giriş yapan | `GET /api/ben`, `GET /api/siparisler`, `GET /api/terzi/fiyat-listeleri` |
 | Siparişler (renkli durum süzgeçleri, müşteri ve sipariş no araması) | patron ve sipariş üzerinde iş yapabilen eleman (`SIPARIS_GOREN_YETKILER`) | `GET /api/siparisler?durum=&musteri=` |
 | Yeni sipariş (müşteri + adres + kalemler, isteğe bağlı tahmini ölçü) | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `GET /api/musteri`, `GET /api/katalog/secim`, `POST /api/siparisler` |
 | Sipariş detayı (evde ölçü, kalem ekle/sil, durum ilerlet, iptal) | siparişleri gören | `GET /api/siparisler/{id}`, `PUT .../kalemler/{kalemId}/olculer`, `POST`/`DELETE .../kalemler`, `PUT .../durum/ilerlet`, `PUT .../durum/iptal` |

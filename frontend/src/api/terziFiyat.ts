@@ -23,5 +23,9 @@ export const fiyatSil = (id: number) => apiDelete<void>(`/terzi/fiyat-kalemleri/
 export const anaListedenKopyala = (dukkanId: number) =>
   apiPost<TerziFiyatListesi>(`/terzi/dukkanlar/${dukkanId}/fiyat-listesi/kopyala`, undefined)
 
+/** Ana listede olup dükkanın listesinde olmayan işler (kopyalama ucu da ada göre karşılaştırır). */
+export const eksikIsler = (anaIsler: TerziFiyatKalemi[], dukkanIsleri: TerziFiyatKalemi[]) =>
+  anaIsler.filter((a) => !dukkanIsleri.some((k) => k.ad === a.ad))
+
 // GET /api/dukkan/terziler: patronun dükkanına bağlı terziler (yalnız görme)
 export const dukkaninTerzileri = () => apiGet<DukkanTerzisi[]>('/dukkan/terziler')
