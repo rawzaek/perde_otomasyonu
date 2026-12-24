@@ -7,11 +7,13 @@ import com.java.perde.uyelik.entity.DavetKodu;
 import com.java.perde.uyelik.entity.Dukkan;
 import com.java.perde.uyelik.entity.TerziDukkan;
 import com.java.perde.uyelik.enums.DavetTuru;
+import com.java.perde.uyelik.olay.TerziDukkanaBaglandi;
 import com.java.perde.uyelik.repository.DavetKoduRepository;
 import com.java.perde.uyelik.repository.TerziDukkanRepository;
 import com.java.perde.uyelik.repository.TerziRepository;
 import com.java.perde.uyelik.service.TerziService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +31,7 @@ public class TerziServiceImpl implements TerziService {
     private final DavetKoduRepository davetKoduRepository;
     private final TerziRepository terziRepository;
     private final TerziDukkanRepository terziDukkanRepository;
+    private final ApplicationEventPublisher olayYayinlayici; // Spring'in olay (event) göndericisi
 
     @Override
     @Transactional
@@ -53,6 +56,7 @@ public class TerziServiceImpl implements TerziService {
         baglanti.setTerzi(terziRepository.getReferenceById(terziId)); // Sadece id'den bağlantı kurar, terziyi sorguyla yüklemez
         baglanti.setDukkan(dukkan);
         terziDukkanRepository.save(baglanti);
+        olayYayinlayici.publishEvent(new TerziDukkanaBaglandi(terziId, dukkan.getId())); // Üretim modülü fiyat listesini kopyalar
 
         return new DukkanaBaglanmaResponse(dukkan.getId(), dukkan.getAd());
     }
