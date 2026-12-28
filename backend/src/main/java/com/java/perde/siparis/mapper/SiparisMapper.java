@@ -8,11 +8,13 @@ import com.java.perde.siparis.dto.response.SiparisDurumResponse;
 import com.java.perde.siparis.dto.response.SiparisKalemiResponse;
 import com.java.perde.siparis.dto.response.SiparisOzetResponse;
 import com.java.perde.siparis.dto.response.SiparisResponse;
+import com.java.perde.siparis.dto.response.TadilatResponse;
 import com.java.perde.siparis.entity.KumasliKalem;
 import com.java.perde.siparis.entity.MekanizmaliKalem;
 import com.java.perde.siparis.entity.Olcu;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.entity.SiparisKalemi;
+import com.java.perde.siparis.entity.TadilatKalemi;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.fiyat.FiyatSonucu;
 import com.java.perde.uyelik.dto.response.AdresResponse;
@@ -68,6 +70,7 @@ public class SiparisMapper {
                 adres.getId(),
                 adresCevabi(adres),
                 siparis.getDurum(),
+                siparis.isTadilat(),
                 siparis.getIptalGerekcesi(),
                 siparis.getTahminiUcret(),
                 olcuyuAlan == null ? null : olcuyuAlan.getId(),
@@ -93,13 +96,14 @@ public class SiparisMapper {
         // Kumaş metresi sadece kumaşlı kalemde, stor türü sadece mekanizmalı kalemde vardır
         BigDecimal kumasMetresi = kalem instanceof KumasliKalem ? ((KumasliKalem) kalem).getKumasMetresi() : null;
         StorTuru storTuru = kalem instanceof MekanizmaliKalem ? ((MekanizmaliKalem) kalem).getStorTuru() : null;
+        TadilatKalemi tadilat = kalem instanceof TadilatKalemi ? (TadilatKalemi) kalem : null;
         return new SiparisKalemiResponse(
                 kalem.getId(),
                 kalem.getUrunTuru().getId(),
                 kalem.getUrunTuru().getAd(),
                 kalem.getUrunTuru().getAile(),
-                katalogKalemi.getId(),
-                katalogKalemi.getAd(),
+                tadilat == null ? katalogKalemi.getId() : null,
+                tadilat == null ? katalogKalemi.getAd() : tadilat.getPerdeTuru().getAd(),
                 kalem.getOdaAdi(),
                 storTuru,
                 kumasMetresi,
@@ -107,8 +111,16 @@ public class SiparisMapper {
                 maliyetGorunur ? kalem.getIscilikUcreti() : null,
                 maliyetGorunur ? kalem.getKarTutari() : null,
                 kalem.getSatisFiyati(),
-                olcuCevaplari
+                olcuCevaplari,
+                tadilat == null ? null : tadilatCevabi(tadilat)
         );
+    }
+
+    private TadilatResponse tadilatCevabi(TadilatKalemi kalem) {
+        return new TadilatResponse(kalem.getPerdeTuru(), kalem.getAciklama(), kalem.getIslemler().stream()
+                .map(i -> new TadilatResponse.Islem(i.getId(), i.getTur(), i.getTur().getAd(), i.getAdet(),
+                        i.getYeniOlcu(), i.getBirimFiyat(), i.getTutar()))
+                .toList());
     }
 
     // Liste satırı. Müşteri listeleme sorgusunda birlikte yüklenmiş olmalı (ek sorgu olmasın diye).
@@ -118,6 +130,7 @@ public class SiparisMapper {
                 siparis.getMusteri().getId(),
                 siparis.getMusteri().getAd() + " " + siparis.getMusteri().getSoyad(),
                 siparis.getDurum(),
+                siparis.isTadilat(),
                 siparis.getTahminiUcret(),
                 kalemSayisi,
                 siparis.getOlusturulmaZamani()

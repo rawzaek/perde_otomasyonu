@@ -125,6 +125,9 @@ public class SiparisServiceImpl implements SiparisService {
     public SiparisResponse olculeriKaydet(Long dukkanId, Long calisanId, boolean patron,
                                           Long siparisId, Long kalemId, OlcuKaydetRequest istek) {
         Siparis siparis = dukkaninSiparisiniGetir(dukkanId, siparisId);
+        if (siparis.isTadilat()) {
+            throw new IsKuraliException("Tadilatta ölçü sipariş açılırken girilir, sonradan değiştirilemez");
+        }
         // Kural durum sınıfında (State): teslim edilmiş siparişin ölçüsü değişmez
         if (!siparis.olcuDegistirilebilir()) {
             throw new IsKuraliException("Bu durumdaki siparişin ölçüsü değiştirilemez: " + siparis.getDurum());

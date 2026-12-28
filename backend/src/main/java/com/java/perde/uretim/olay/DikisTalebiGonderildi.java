@@ -10,6 +10,7 @@ public record DikisTalebiGonderildi(
         Long talepId,
         Long siparisId,
         Long dukkanId,
-        List<Long> terziIdler
+        List<Long> terziIdler,
+        boolean tadilat // Bildirimde "tadilat işi" diye yazılabilsin
 ) {
 }

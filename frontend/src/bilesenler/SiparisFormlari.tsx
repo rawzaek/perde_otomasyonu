@@ -41,7 +41,7 @@ export function KalemFormu(p: {
   const tekOda = odaListesi(k.odalar).length <= 1
   // Kalemin bazı alanlarını değiştirip üst bileşene bildirir
   const guncelle = (parca: Partial<KalemTaslagi>) => p.degistir({ ...k, ...parca })
-  // Sipariş alınabilen aileler (tadilat henüz arka uçta yok).
+  // Sipariş alınabilen aileler (tadilat ayrı sayfada, kendi siparişiyle alınır).
   const turler = secim.urunTurleri.filter((u) => u.aile !== 'TADILAT')
 
   // Sayfada birden çok kalem formu olabildiği için seçim kutularının grup adı her formda farklıdır

@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import {
-  dikisFiyati, dikisTalebiGeriCek, dikisTalebiGonder, type DikisTalebi, type DikisTalebiDurumKodu,
-} from '../api/dikisTalebi.ts'
+import { dikisTalebiGeriCek, dikisTalebiGonder, type DikisTalebi, type DikisTalebiDurumKodu } from '../api/dikisTalebi.ts'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
-import { dukkaninTerzileri, type DukkanTerzisi } from '../api/terziFiyat.ts'
+import { dukkaninTerzileri, type DukkanTerzisi, type TerziFiyatKalemi } from '../api/terziFiyat.ts'
 import HataKutusu from './HataKutusu.tsx'
 
 // Talep durumunun dükkana görünen adı ve etiketinin rengi (index.css'teki sipariş durumu renkleri kullanılır)
@@ -20,8 +18,8 @@ const DURUM: Record<DikisTalebiDurumKodu, { ad: string; renk: string }> = {
 export default function DikisTalebiKutusu(p: {
   siparisId: number
   talep: DikisTalebi | null
-  // Kumaşlı kalemlerin toplam kumaşı; terzilerin ücretini göstermek için
-  kumasMetresi: number
+  // Verilen terzi fiyatlarıyla bu işin ücreti; terzinin eksik fiyatı varsa null
+  ucret: (fiyatlar: TerziFiyatKalemi[]) => number | null
   patron: boolean
   // Gönderme ya da geri çekmeden sonra (hata alınsa da) sayfa güncel hali yükler
   degisti: () => void
@@ -66,7 +64,7 @@ export default function DikisTalebiKutusu(p: {
           )}
         </>
       ) : (
-        <TerziSecimi kumasMetresi={p.kumasMetresi} gonderiliyor={gonderiliyor}
+        <TerziSecimi ucret={p.ucret} gonderiliyor={gonderiliyor}
           gonder={(idler) => yap(() => dikisTalebiGonder(p.siparisId, idler), 'Terzilere gönderilemedi.')} />
       )}
     </section>
@@ -74,7 +72,11 @@ export default function DikisTalebiKutusu(p: {
 }
 
 // Dükkana bağlı terzilerden bir ya da birkaçını seçip gönderme
-function TerziSecimi(p: { kumasMetresi: number; gonderiliyor: boolean; gonder: (terziIdler: number[]) => void }) {
+function TerziSecimi(p: {
+  ucret: (fiyatlar: TerziFiyatKalemi[]) => number | null
+  gonderiliyor: boolean
+  gonder: (terziIdler: number[]) => void
+}) {
   const [terziler, setTerziler] = useState<DukkanTerzisi[] | null>(null)
   const [secilenler, setSecilenler] = useState<number[]>([])
   const [hata, setHata] = useState<string | null>(null)
@@ -95,14 +97,14 @@ function TerziSecimi(p: { kumasMetresi: number; gonderiliyor: boolean; gonder: (
       <fieldset className="yetkiler">
         <legend>Terziler</legend>
         {terziler.map((t) => {
-          const fiyat = dikisFiyati(t.kalemler)
+          const ucret = p.ucret(t.kalemler)
           return (
             <label key={t.terziId}>
               <input type="checkbox" checked={secilenler.includes(t.terziId)}
                 onChange={(e) => setSecilenler((s) => e.target.checked ? [...s, t.terziId] : s.filter((x) => x !== t.terziId))} />
               <span>
                 {t.adSoyad}{' '}
-                <small className="soluk">{fiyat == null ? 'Dikiş fiyatı girmemiş' : tl(fiyat * p.kumasMetresi)}</small>
+                <small className="soluk">{ucret == null ? 'Bu iş için fiyatı eksik' : tl(ucret)}</small>
               </span>
             </label>
           )

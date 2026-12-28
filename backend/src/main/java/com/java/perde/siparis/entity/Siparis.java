@@ -20,6 +20,7 @@ import jakarta.persistence.ManyToOne;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 
@@ -49,6 +50,11 @@ public class Siparis extends BaseEntity {
     @Enumerated(EnumType.STRING) // Veritabanına sıra numarası değil adı yazılır (ör. TALEP_ALINDI)
     @Column(length = 30, nullable = false)
     private SiparisDurumKodu durum = SiparisDurumKodu.TALEP_ALINDI; // Yeni sipariş hep bu durumla başlar
+
+    // Tadilat siparişi mi? Sadece müşterinin kendi perdesine yapılacak işlemleri içerir, yeni ürün içermez.
+    @ColumnDefault("false") // Var olan siparişler bu sütun eklenirken "tadilat değil" sayılır
+    @Column(nullable = false)
+    private boolean tadilat = false;
 
     // Tahmini ölçüyle hesaplanan ücret; ölçü gelmeden önce boş olabilir
     @Column(precision = 12, scale = 2) // Para: numeric(12,2), Java'da BigDecimal

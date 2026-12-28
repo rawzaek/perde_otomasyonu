@@ -1,4 +1,5 @@
 import { apiDelete, apiGet, apiPost, apiPut } from './istemci.ts'
+import type { SiparisResponse } from './siparis.ts'
 import type { TerziFiyatKalemi } from './terziFiyat.ts'
 
 // Arka uçtaki com.java.perde.uretim dikiş talebi DTO'larının karşılıkları.
@@ -27,17 +28,24 @@ export type DikilecekUrun = {
   kumasAd: string
   kumasMetresi: number | null
   olculer: DikisOlcusu[]
+  /** Yalnız tadilatta dolu. */
+  aciklama: string | null
+  islemler: { id: number; ad: string; adet: number; yeniOlcu: number | null }[]
 }
-// Terzinin gördüğü iş; terzi bu dükkana dikiş fiyatı girmediyse birimFiyat ve ucret boştur (null)
+// Terzinin gördüğü iş; eksikFiyatlar boş değilse (ör. ["Dikiş"]) ucret boştur ve iş kabul edilemez
 export type DikisIsi = {
   id: number
   durum: DikisTalebiDurumKodu
+  /** Yeni dikiş değil, müşterinin perdesinde değişiklik. */
+  tadilat: boolean
   dukkanId: number
   dukkanAd: string
   musteriAd: string
   kumasMetresi: number
+  /** Metre başı dikiş; tadilatta boş. */
   birimFiyat: number | null
   ucret: number | null
+  eksikFiyatlar: string[]
   gonderilmeZamani: string
   kabulZamani: string | null
   tamamlanmaZamani: string | null
@@ -60,6 +68,17 @@ export const dikisKabulEt = (id: number) => apiPut<DikisIsi>(`/terzi/dikis-isler
 // PUT .../{id}/tamamla: dikiş bitti
 export const dikisTamamla = (id: number) => apiPut<DikisIsi>(`/terzi/dikis-isleri/${id}/tamamla`, undefined)
 
-/** Terzinin metre başı dikiş fiyatı (arka uç da "Dikiş" adlı, birimi metre olan işe bakar); yoksa null. */
-export const dikisFiyati = (kalemler: TerziFiyatKalemi[]) =>
-  kalemler.find((k) => k.ad.toLocaleLowerCase('tr') === 'dikiş' && k.hesapBirimi === 'METRE')?.birimFiyat ?? null
+/**
+ * Terzinin bu siparişten alacağı ücret, kendi fiyat listesine göre; bir fiyatı bile eksikse null.
+ * Arka uçtaki TerziUcretHesabi ile aynı kural: dikiş metreyle, tadilat işleri adetle çarpılır.
+ */
+export function terziUcreti(fiyatlar: TerziFiyatKalemi[], siparis: SiparisResponse): number | null {
+  const birimFiyat = (ad: string, metreBasi: boolean) => fiyatlar.find((f) =>
+    f.ad.toLocaleLowerCase('tr') === ad.toLocaleLowerCase('tr') && (f.hesapBirimi === 'METRE') === metreBasi)?.birimFiyat
+  const isler = siparis.tadilat
+    ? siparis.kalemler.filter((k) => k.tadilat?.perdeTuru === 'KUMAS').flatMap((k) => k.tadilat!.islemler)
+        .map((i) => ({ fiyat: birimFiyat(i.ad, false), miktar: i.adet }))
+    : siparis.kalemler.filter((k) => k.aile === 'KUMASLI')
+        .map((k) => ({ fiyat: birimFiyat('Dikiş', true), miktar: k.kumasMetresi ?? 0 }))
+  return isler.reduce<number | null>((t, i) => (t === null || i.fiyat === undefined ? null : t + i.fiyat * i.miktar), 0)
+}

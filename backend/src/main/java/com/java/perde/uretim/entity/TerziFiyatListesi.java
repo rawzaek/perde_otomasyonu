@@ -55,10 +55,13 @@ public class TerziFiyatListesi extends BaseEntity implements Kopyalanabilir<Terz
         return kopya;
     }
 
-    /** Metre başı dikiş fiyatı: adı "Dikiş" olan iş. Girilmemişse ya da birimi metre değilse boş. */
-    public Optional<BigDecimal> dikisFiyati() {
+    /**
+     * Verilen addaki işin birim fiyatı; girilmemişse boş. metreBasi: birimin metre olması mı (dikiş),
+     * olmaması mı (adetle çarpılan tadilat işleri) beklendiği. Birimi uymayan fiyat yanlış ücret vereceği için sayılmaz.
+     */
+    public Optional<BigDecimal> isFiyati(String ad, boolean metreBasi) {
         return kalemler.stream()
-                .filter(k -> k.getAd().equalsIgnoreCase("Dikiş") && k.getHesapBirimi() == HesapBirimi.METRE)
+                .filter(k -> k.getAd().equalsIgnoreCase(ad) && (k.getHesapBirimi() == HesapBirimi.METRE) == metreBasi)
                 .map(TerziFiyatKalemi::getBirimFiyat)
                 .findFirst();
     }

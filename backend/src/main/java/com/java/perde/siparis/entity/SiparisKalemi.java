@@ -18,7 +18,7 @@ import java.math.BigDecimal;
 
 /**
  * Siparişin bir satırı: "şu odadaki şu ürün" (ör. Salon / Tül). Soyut sınıf; ürün ailesine göre alt sınıfları var:
- * KumasliKalem, MekanizmaliKalem, KornisKalemi (tadilat sonraki sprintte).
+ * KumasliKalem, MekanizmaliKalem, KornisKalemi, TadilatKalemi.
  * JOINED: her sınıf kendi tablosuna yazılır. Sonradan değiştirilirse tablolar elle düzeltilmelidir.
  * Fiyatlar sipariş anında buraya kopyalanır; katalog fiyatı sonradan değişse de siparişin fiyatı değişmez.
  * Fiyat alanları hesaplanana kadar boştur. Siparis ve ürün türü LAZY yüklenir.
@@ -54,6 +54,7 @@ public abstract class SiparisKalemi extends BaseEntity {
     private BigDecimal satisFiyati; // Müşteriye söylenen kalem fiyatı
 
     // Kalemin seçilen katalog kaydı (kumaş, stor/jaluzi modeli ya da korniş modeli); alış fiyatı ve adı buradan okunur.
+    // Tadilatta katalog kaydı yoktur, null döner.
     // Soyut: her alt sınıf kendi alanını döner. Adı "get" ile başlamaz, veritabanı alanı sanılmasın.
     public abstract KatalogKalemi katalogKalemi();
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { dikisTalebiGetir, type DikisTalebi } from '../api/dikisTalebi.ts'
+import { dikisTalebiGetir, terziUcreti, type DikisTalebi } from '../api/dikisTalebi.ts'
 import { alanHatalariListesi, hataMesaji } from '../api/istemci.ts'
 import { katalogSecim, tl, type KatalogSecim } from '../api/katalog.ts'
 import {
@@ -8,6 +8,7 @@ import {
   siparisGetir, siparisIptal,
   type SiparisDurumResponse, type SiparisKalemiResponse, type SiparisResponse,
 } from '../api/siparis.ts'
+import type { TadilatResponse } from '../api/tadilat.ts'
 import Alan from '../bilesenler/Alan.tsx'
 import DikisTalebiKutusu from '../bilesenler/DikisTalebiKutusu.tsx'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
@@ -98,12 +99,12 @@ export default function SiparisDetaySayfasi() {
   const iptalEdebilir = !bittiMi(siparis.durum) && yetkiVar('SIPARIS_IPTAL')
   // Terzideki dikiş bitmeden sipariş ilerletilemez (arka uç da engeller)
   const dikisSuruyor = dikis?.durum === 'BEKLIYOR' || dikis?.durum === 'KABUL_EDILDI'
-  // Dikilecek toplam kumaş; stor, jaluzi ve kornişte dikiş yoktur
-  const dikilecekMetre = siparis.kalemler.filter((k) => k.aile === 'KUMASLI').reduce((t, k) => t + (k.kumasMetresi ?? 0), 0)
-  const terziyeGonderilebilir = dikis === null && patron && siparis.durum === 'HAZIRLANIYOR' && dikilecekMetre > 0
+  // Terzinin işi: kumaşlı ürünün dikişi ya da kumaş perdenin tadilatı; stor, jaluzi ve korniş gitmez
+  const terziyeGonderilebilir = dikis === null && patron && siparis.durum === 'HAZIRLANIYOR' &&
+    siparis.kalemler.some((k) => k.aile === 'KUMASLI' || k.tadilat?.perdeTuru === 'KUMAS')
   // İşi alan belliyse ölçü ve kalem değişikliğini yalnız o ve patron yapar.
   const isiBaskasiAldi = !patron && siparis.olcuyuAlanId != null && siparis.olcuyuAlanId !== kullanici?.id
-  const olcuGirebilir = olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && yetkiVar('OLCU_GIRME_DUZENLEME')
+  const olcuGirebilir = !siparis.tadilat && olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && yetkiVar('OLCU_GIRME_DUZENLEME')
   const kalemDegistirebilir = kalemDegisebilir(siparis.durum) && !isiBaskasiAldi &&
     yetkiVar(['SIPARIS_OLUSTURMA', 'OLCU_GIRME_DUZENLEME'])
 
@@ -149,7 +150,10 @@ export default function SiparisDetaySayfasi() {
     : ((konum.state as { uyarilar?: string[] } | null)?.uyarilar ?? [])
 
   // Patrona gelen maliyetlerin toplamı; elemana bu alanlar boş (null) gelir
-  const maliyet = patron ? maliyetToplami(siparis.kalemler) : null
+  // Tadilatta malzeme ve kâr yoktur, dağılım gösterilmez
+  const maliyet = patron && !siparis.tadilat ? maliyetToplami(siparis.kalemler) : null
+  // Tadilat, Talep alındı ve Ölçü bekliyor adımlarından geçmez
+  const atlanan = siparis.tadilat ? 2 : 0
   const { adlar, sira } = siparisAdimlari(siparis.durum)
 
   return (
@@ -160,7 +164,7 @@ export default function SiparisDetaySayfasi() {
         <div>
           <h1>{siparis.musteriAdSoyad}</h1>
           <p>
-            Sipariş no {siparis.id}.
+            {siparis.tadilat ? 'Tadilat siparişi' : 'Sipariş'} no {siparis.id}.
             {adres && ` ${adres.baslik ? `${adres.baslik}: ` : ''}${adres.acikAdres}, ${adres.mahalle ? `${adres.mahalle}, ` : ''}${adres.ilce}/${adres.il}.`}
             {siparis.olcuyuAlanAdSoyad && ` Ölçüyü alan: ${siparis.olcuyuAlanAdSoyad}.`}
           </p>
@@ -172,10 +176,10 @@ export default function SiparisDetaySayfasi() {
       {siparis.durum === 'IPTAL_EDILDI' ? (
         <p className="bildirim uyari">Sipariş iptal edildi. Gerekçe: {siparis.iptalGerekcesi}</p>
       ) : (
-        <ol className="durum-adimlari" aria-label="Sipariş durumu">
-          {adlar.map((ad, i) => (
-            <li key={ad} aria-current={i === sira ? 'step' : undefined}
-              className={i < sira ? 'gecti' : i === sira ? `simdi durum-${siparis.durum.toLowerCase()}` : undefined}>
+        <ol className={siparis.tadilat ? 'durum-adimlari kisa' : 'durum-adimlari'} aria-label="Sipariş durumu">
+          {adlar.slice(atlanan).map((ad, i) => (
+            <li key={ad} aria-current={i === sira - atlanan ? 'step' : undefined}
+              className={i < sira - atlanan ? 'gecti' : i === sira - atlanan ? `simdi durum-${siparis.durum.toLowerCase()}` : undefined}>
               {ad}
             </li>
           ))}
@@ -194,7 +198,7 @@ export default function SiparisDetaySayfasi() {
 
       <div className="ozetli-duzen">
         <div>
-          <h2>{siparis.kalemler.length} kalem</h2>
+          <h2>{siparis.kalemler.length} {siparis.tadilat ? 'perde' : 'kalem'}</h2>
           {siparis.kalemler.map((k) => (
             <article key={k.id} className="siparis-kalemi">
               <KumasOrnegi ad={ornekAdi(k.katalogKalemiAd, k.urunTuruAd)} />
@@ -220,7 +224,7 @@ export default function SiparisDetaySayfasi() {
                     }} />
                 ) : (
                   <>
-                    <OlcuTablosu kalem={k} />
+                    {k.tadilat ? <TadilatTablosu tadilat={k.tadilat} /> : <OlcuTablosu kalem={k} />}
                     {(olcuGirebilir || kalemDegistirebilir) && (
                       <div className="dugmeler">
                         {olcuGirebilir && (
@@ -272,8 +276,8 @@ export default function SiparisDetaySayfasi() {
           </div>
           {maliyet && <MaliyetDagilimi {...maliyet} />}
           {(dikis || terziyeGonderilebilir) && (
-            <DikisTalebiKutusu siparisId={siparisId} talep={dikis ?? null} kumasMetresi={dikilecekMetre} patron={patron}
-              degisti={yukle} />
+            <DikisTalebiKutusu siparisId={siparisId} talep={dikis ?? null} patron={patron}
+              ucret={(fiyatlar) => terziUcreti(fiyatlar, siparis)} degisti={yukle} />
           )}
           {iptalAcik && iptalEdebilir ? (
             <IptalFormu gonderiliyor={ilerletiliyor} vazgec={() => setIptalAcik(false)}
@@ -330,6 +334,25 @@ function OlcuTablosu({ kalem }: { kalem: SiparisKalemiResponse }) {
         ))}
       </tbody>
     </table>
+  )
+}
+
+// Tadilat kaleminde yapılacak işlemler ve fiyatları
+function TadilatTablosu({ tadilat }: { tadilat: TadilatResponse }) {
+  return (
+    <>
+      {tadilat.aciklama && <p>{tadilat.aciklama}</p>}
+      <table className="olcu-tablosu">
+        <thead><tr><th>İşlem</th><th>Yeni ölçü</th><th>Adet</th><th>Tutar</th></tr></thead>
+        <tbody>
+          {tadilat.islemler.map((i) => (
+            <tr key={i.id}>
+              <td>{i.ad}</td><td>{i.yeniOlcu == null ? '-' : `${sayiYaz(i.yeniOlcu)} cm`}</td><td>{i.adet}</td><td>{tl(i.tutar)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }
 

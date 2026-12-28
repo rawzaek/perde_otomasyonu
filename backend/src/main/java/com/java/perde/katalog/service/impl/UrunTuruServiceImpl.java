@@ -3,10 +3,12 @@ package com.java.perde.katalog.service.impl;
 import com.java.perde.katalog.dto.request.UrunTuruOlusturRequest;
 import com.java.perde.katalog.dto.response.UrunTuruResponse;
 import com.java.perde.katalog.entity.UrunTuru;
+import com.java.perde.katalog.enums.UrunAilesi;
 import com.java.perde.katalog.mapper.UrunTuruMapper;
 import com.java.perde.katalog.repository.UrunTuruRepository;
 import com.java.perde.katalog.service.UrunTuruService;
 import com.java.perde.ortak.exception.IsKuraliException;
+import com.java.perde.uyelik.entity.Dukkan;
 import com.java.perde.uyelik.repository.DukkanRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,28 @@ public class UrunTuruServiceImpl implements UrunTuruService {
     public UrunTuru dukkaninUrunTurunuGetir(Long dukkanId, Long id) {
         return urunTuruRepository.findByIdAndDukkanId(id, dukkanId)
                 .orElseThrow(() -> new KayitBulunamadiException("Ürün türü bulunamadı"));
+    }
+
+    @Override
+    @Transactional
+    public UrunTuru tadilatTuru(Long dukkanId) {
+        return urunTuruRepository.findFirstByDukkanIdAndAileOrderById(dukkanId, UrunAilesi.TADILAT)
+                .orElseGet(() -> tadilatTuruOlustur(dukkanId));
+    }
+
+    private UrunTuru tadilatTuruOlustur(Long dukkanId) {
+        // Dükkan satırı kilitlenir: ilk iki tadilat aynı anda açılırsa ikincisi bekler ve birincinin eklediğini bulur
+        Dukkan dukkan = urunTuruRepository.dukkaniKilitle(dukkanId);
+        return urunTuruRepository.findFirstByDukkanIdAndAileOrderById(dukkanId, UrunAilesi.TADILAT).orElseGet(() -> {
+            if (urunTuruRepository.existsByDukkanIdAndAd(dukkanId, "Tadilat")) {
+                throw new IsKuraliException("Katalogda \"Tadilat\" adlı ürün türü başka ailede; önce Tadilat ailesinde bir tür ekleyin");
+            }
+            UrunTuru tur = new UrunTuru();
+            tur.setDukkan(dukkan);
+            tur.setAd("Tadilat");
+            tur.setAile(UrunAilesi.TADILAT);
+            return urunTuruRepository.save(tur);
+        });
     }
 
 }

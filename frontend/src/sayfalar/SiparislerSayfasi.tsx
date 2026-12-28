@@ -94,9 +94,12 @@ export default function SiparislerSayfasi() {
     <section>
       <div className="sayfa-basligi">
         <h1>Siparişler</h1>
-        {/* Yeni sipariş düğmesi yalnız sipariş oluşturabilene görünür */}
+        {/* Yeni sipariş ve tadilat düğmeleri yalnız sipariş oluşturabilene görünür */}
         {yetkiVar('SIPARIS_OLUSTURMA') && (
-          <Link to="/siparisler/yeni" className="dugme ana"><Simge ad="arti" />Yeni sipariş</Link>
+          <div className="dugmeler">
+            <Link to="/siparisler/tadilat" className="dugme"><Simge ad="cetvel" />Tadilat al</Link>
+            <Link to="/siparisler/yeni" className="dugme ana"><Simge ad="arti" />Yeni sipariş</Link>
+          </div>
         )}
       </div>
 
@@ -146,7 +149,7 @@ export default function SiparislerSayfasi() {
             <KumasSeridi kumaslar={kumaslar(s)} />
             <span>
               <strong>{s.musteriAdSoyad}</strong>
-              <small>No {s.id}, {s.kalemSayisi} kalem</small>
+              <small>No {s.id}, {s.tadilat ? `tadilat, ${s.kalemSayisi} perde` : `${s.kalemSayisi} kalem`}</small>
             </span>
             <span className="satir-durumu"><DurumIlerlemesi durum={s.durum} /></span>
             <span className="satir-suresi"><BeklemeSuresi durum={s.durum} olusturulmaZamani={s.olusturulmaZamani} /></span>

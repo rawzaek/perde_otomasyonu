@@ -11,6 +11,7 @@ public record SiparisOzetResponse(
         Long musteriId,
         String musteriAdSoyad,
         SiparisDurumKodu durum,
+        boolean tadilat,
         BigDecimal tahminiUcret,
         long kalemSayisi,
         Instant olusturulmaZamani

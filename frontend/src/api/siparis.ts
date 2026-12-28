@@ -1,5 +1,6 @@
 import { apiDelete, apiGet, apiPost, apiPut } from './istemci.ts'
 import type { UrunAilesi } from './katalog.ts'
+import type { TadilatResponse } from './tadilat.ts'
 import type { AdresResponse, Yetki } from './uyelik.ts'
 
 // Arka uçtaki com.java.perde.siparis DTO'larının karşılıkları.
@@ -70,7 +71,8 @@ export type SiparisKalemiResponse = {
   urunTuruId: number
   urunTuruAd: string
   aile: UrunAilesi
-  katalogKalemiId: number
+  /** Tadilatta katalogdan seçim yoktur: id boş, ad perdenin türüdür. */
+  katalogKalemiId: number | null
   katalogKalemiAd: string
   odaAdi: string
   storTuru: StorTuru | null
@@ -81,6 +83,8 @@ export type SiparisKalemiResponse = {
   karTutari: number | null
   satisFiyati: number | null
   olculer: OlcuResponse[]
+  /** Yalnız tadilat kaleminde dolu. */
+  tadilat: TadilatResponse | null
 }
 // Siparişin tamamı: başlık, adres, kalemler, ölçüler ve uyarılar
 export type SiparisResponse = {
@@ -91,6 +95,8 @@ export type SiparisResponse = {
   /** Siparişin adresi; ölçüye giden eleman müşteri kaydını göremese de buradan görür. */
   adres: AdresResponse
   durum: SiparisDurumKodu
+  /** Tadilat siparişi: Onay bekliyor durumuyla başlar, ölçüsü ve kalemleri sonradan değişmez. */
+  tadilat: boolean
   /** Yalnız iptal edilmiş siparişte dolu. */
   iptalGerekcesi: string | null
   tahminiUcret: number | null
@@ -105,6 +111,7 @@ export type SiparisOzetResponse = {
   musteriId: number
   musteriAdSoyad: string
   durum: SiparisDurumKodu
+  tadilat: boolean
   tahminiUcret: number | null
   kalemSayisi: number
   olusturulmaZamani: string

@@ -16,6 +16,7 @@ import SiparisDetaySayfasi from './sayfalar/SiparisDetaySayfasi.tsx'
 import SiparislerSayfasi from './sayfalar/SiparislerSayfasi.tsx'
 import TerzilerSayfasi from './sayfalar/TerzilerSayfasi.tsx'
 import YeniSiparisSayfasi from './sayfalar/YeniSiparisSayfasi.tsx'
+import YeniTadilatSayfasi from './sayfalar/YeniTadilatSayfasi.tsx'
 
 // Rol ve yetki kuralları arka uçtaki @PreAuthorize kurallarıyla aynıdır.
 // Uygulamanın kökü: oturum bağlamı + sayfa yönlendirmeleri (router).
@@ -42,6 +43,7 @@ export default function App() {
               <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="SIPARIS_OLUSTURMA" />}>
                 {/* Yeni sipariş (siparişler/:id kuralından önce yazılır ki 'yeni' bir id sanılmasın) */}
                 <Route path="siparisler/yeni" element={<YeniSiparisSayfasi />} />
+                <Route path="siparisler/tadilat" element={<YeniTadilatSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki={SIPARIS_GOREN_YETKILER} />}>
                 {/* Sipariş listesi ve sipariş detayı */}

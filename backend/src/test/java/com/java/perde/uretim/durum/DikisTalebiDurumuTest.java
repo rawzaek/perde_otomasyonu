@@ -22,20 +22,19 @@ class DikisTalebiDurumuTest {
     private static DikisTalebi talep(DikisTalebiDurumKodu durum) {
         DikisTalebi talep = new DikisTalebi();
         talep.setDurum(durum);
-        talep.setKumasMetresi(new BigDecimal("7.55"));
         return talep;
     }
 
-    private static void kabul(DikisTalebi talep, String fiyat) {
-        talep.kabulEt(new Terzi(), new BigDecimal(fiyat));
+    private static void kabul(DikisTalebi talep, String ucret) {
+        talep.kabulEt(new Terzi(), BigDecimal.TEN, new BigDecimal(ucret));
     }
 
     @Test
     void kabulEdilinceUcretSabitlenir() {
         DikisTalebi talep = talep(BEKLIYOR);
-        kabul(talep, "25.50");
+        kabul(talep, "192.53");
         assertEquals(KABUL_EDILDI, talep.getDurum());
-        assertEquals(new BigDecimal("192.53"), talep.getUcret()); // 7,55 x 25,50 = 192,525
+        assertEquals(new BigDecimal("192.53"), talep.getUcret());
         talep.tamamla();
         assertEquals(TAMAMLANDI, talep.getDurum());
     }
@@ -43,7 +42,7 @@ class DikisTalebiDurumuTest {
     @Test
     void ikinciKabulReddedilirIlkUcretKalir() {
         DikisTalebi talep = talep(BEKLIYOR);
-        kabul(talep, "10");
+        kabul(talep, "75.50");
         assertThrows(IsKuraliException.class, () -> kabul(talep, "99"));
         assertEquals(new BigDecimal("75.50"), talep.getUcret());
     }
