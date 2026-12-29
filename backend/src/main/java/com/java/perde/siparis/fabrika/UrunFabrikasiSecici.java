@@ -31,8 +31,10 @@ public class UrunFabrikasiSecici {
             case METRELIK:
                 storTuruBosOlmali(storTuru);
                 return kornisFabrikasi;
+            case TADILAT: // Katalogdan ürün seçilmez; TadilatKalemiBuilder ile kendi siparişinde kurulur
+                throw new IsKuraliException("Tadilat normal siparişe eklenmez, ayrı tadilat siparişi açılır");
             default:
-                throw new IsKuraliException("Bu ürün ailesi için sipariş henüz alınamıyor: " + aile);
+                throw new IsKuraliException("Bu ürün ailesi için sipariş alınamıyor: " + aile);
         }
     }
 

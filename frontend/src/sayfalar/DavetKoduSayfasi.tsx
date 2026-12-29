@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { hataMesaji } from '../api/istemci.ts'
-import { davetKoduOlustur, YETKILER, type DavetKoduResponse, type DavetTuru, type Yetki } from '../api/uyelik.ts'
+import { davetKoduOlustur, type DavetKoduResponse, type DavetTuru, type Yetki } from '../api/uyelik.ts'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import Simge from '../bilesenler/Simge.tsx'
+import YetkiSecimi from '../bilesenler/YetkiSecimi.tsx'
 
 // Kod türlerinin ekranda görünen adları
 const TUR_ADI: Record<DavetTuru, string> = { ELEMAN: 'Eleman', TERZI: 'Terzi' }
@@ -24,11 +25,6 @@ export default function DavetKoduSayfasi() {
   const [uretilenler, setUretilenler] = useState<DavetKoduResponse[]>([])
   const [hata, setHata] = useState<string | null>(null)
   const [gonderiliyor, setGonderiliyor] = useState(false)
-
-  // Onay kutusu işaretlenince yetkiyi listeye ekler, kaldırılınca çıkarır
-  function yetkiDegistir(y: Yetki, secili: boolean) {
-    setYetkiler((liste) => (secili ? [...liste, y] : liste.filter((x) => x !== y)))
-  }
 
   async function gonder(e: FormEvent) {
     e.preventDefault()
@@ -71,16 +67,7 @@ export default function DavetKoduSayfasi() {
 
           {/* Yetkiler yalnız eleman kodunda seçilir */}
           {tur === 'ELEMAN' && (
-            <fieldset className="yetkiler">
-              <legend>Yetkiler (boş bırakılabilir)</legend>
-              {YETKILER.map((y) => (
-                <label key={y.kod}>
-                  <input type="checkbox" checked={yetkiler.includes(y.kod)}
-                    onChange={(e) => yetkiDegistir(y.kod, e.target.checked)} />
-                  {y.ad}
-                </label>
-              ))}
-            </fieldset>
+            <YetkiSecimi baslik="Yetkiler (boş bırakılabilir)" secili={yetkiler} degistir={setYetkiler} />
           )}
 
           <HataKutusu mesaj={hata} />

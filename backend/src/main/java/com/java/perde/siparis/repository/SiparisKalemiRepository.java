@@ -1,11 +1,14 @@
 package com.java.perde.siparis.repository;
 
 import com.java.perde.siparis.entity.SiparisKalemi;
+import com.java.perde.siparis.enums.SiparisDurumKodu;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +23,18 @@ public interface SiparisKalemiRepository extends JpaRepository<SiparisKalemi, Lo
 
     // Kalem o siparişin değilse bulunamaz (boş döner)
     Optional<SiparisKalemi> findByIdAndSiparisId(Long id, Long siparisId);
+
+    // Dükkanın verilen durumdaki siparişlerinin katalogdan seçilmiş kalemleri (tadilat hariç), eski sipariş önce.
+    // Müşteri ve ürün türü aynı sorguda gelir; kumaş, model ve tedarikçi her kayıt için bir kez okunur.
+    @EntityGraph(attributePaths = {"siparis", "siparis.musteri", "urunTuru"})
+    @Query("""
+            select k from SiparisKalemi k
+            where k.siparis.dukkan.id = :dukkanId and k.siparis.durum = :durum and k.siparis.tadilat = false
+            order by k.siparis.id, k.id""")
+    List<SiparisKalemi> urunKalemleri(@Param("dukkanId") Long dukkanId, @Param("durum") SiparisDurumKodu durum);
+
+    // Başka dükkanın kalemi listede dönmez
+    List<SiparisKalemi> findByIdInAndSiparisDukkanId(Collection<Long> idler, Long dukkanId);
 
     // Dükkanın her siparişinin kalem sayısı, tek sorguda. Her satır: [siparisId (Long), kalemSayisi (Long)].
     // SQL karşılığı: SELECT siparis_id, COUNT(*) FROM siparis_kalemi ... GROUP BY siparis_id

@@ -1,5 +1,7 @@
 import { apiDelete, apiGet, apiPost, apiPut } from './istemci.ts'
 import type { UrunAilesi } from './katalog.ts'
+import type { SahaIsi } from './sahaIsi.ts'
+import type { TadilatResponse } from './tadilat.ts'
 import type { AdresResponse, Yetki } from './uyelik.ts'
 
 // Arka uçtaki com.java.perde.siparis DTO'larının karşılıkları.
@@ -12,11 +14,13 @@ export type SiparisDurumKodu =
 export type TeslimSekli = 'MONTAJ' | 'DUKKANDAN_TESLIM'
 // Stor türü: zebrada kumaş iki kat gider. Jaluzide gönderilmez (null).
 export type StorTuru = 'NORMAL' | 'ZEBRA'
+// Stor türünün ekranda görünen adı
+export const STOR_ADI: Record<StorTuru, string> = { NORMAL: 'normal stor', ZEBRA: 'zebra stor' }
 
 /** GET /api/siparisler: patron, görüntüleme yetkilisi ve sipariş üzerinde iş yapabilen eleman. */
 export const SIPARIS_GOREN_YETKILER: Yetki[] = [
   'SIPARIS_GORUNTULEME', 'SIPARIS_OLUSTURMA', 'OLCU_GIRME_DUZENLEME', 'MUSTERI_FIYAT_ONAYI',
-  'URUN_DURUMU_GUNCELLEME', 'TESLIM_VE_MONTAJ', 'SIPARIS_IPTAL',
+  'URUN_DURUMU_GUNCELLEME', 'TESLIM_VE_MONTAJ', 'SIPARIS_IPTAL', 'RANDEVU_OLUSTURMA', 'IS_USTLENME',
 ]
 
 // Durumu ilerleten bir düğme; teslimSekli yalnız Hazırlanıyor durumundaki iki düğmede dolu
@@ -70,7 +74,8 @@ export type SiparisKalemiResponse = {
   urunTuruId: number
   urunTuruAd: string
   aile: UrunAilesi
-  katalogKalemiId: number
+  /** Tadilatta katalogdan seçim yoktur: id boş, ad perdenin türüdür. */
+  katalogKalemiId: number | null
   katalogKalemiAd: string
   odaAdi: string
   storTuru: StorTuru | null
@@ -81,6 +86,10 @@ export type SiparisKalemiResponse = {
   karTutari: number | null
   satisFiyati: number | null
   olculer: OlcuResponse[]
+  /** Yalnız tadilat kaleminde dolu. */
+  tadilat: TadilatResponse | null
+  /** Tedarikçiye sipariş verildiği an; verilmediyse null. */
+  fabrikaSiparisZamani: string | null
 }
 // Siparişin tamamı: başlık, adres, kalemler, ölçüler ve uyarılar
 export type SiparisResponse = {
@@ -91,11 +100,15 @@ export type SiparisResponse = {
   /** Siparişin adresi; ölçüye giden eleman müşteri kaydını göremese de buradan görür. */
   adres: AdresResponse
   durum: SiparisDurumKodu
+  /** Tadilat siparişi: Onay bekliyor durumuyla başlar, ölçüsü ve kalemleri sonradan değişmez. */
+  tadilat: boolean
   /** Yalnız iptal edilmiş siparişte dolu. */
   iptalGerekcesi: string | null
   tahminiUcret: number | null
   olcuyuAlanId: number | null
   olcuyuAlanAdSoyad: string | null
+  /** Ölçü ve montaj için randevu ve giden kişi; hiç girilmediyse boş liste. */
+  sahaIsleri: SahaIsi[]
   kalemler: SiparisKalemiResponse[]
   uyarilar: string[]
 }
@@ -105,9 +118,12 @@ export type SiparisOzetResponse = {
   musteriId: number
   musteriAdSoyad: string
   durum: SiparisDurumKodu
+  tadilat: boolean
   tahminiUcret: number | null
   kalemSayisi: number
   olusturulmaZamani: string
+  /** Şu an beklenen ölçü ya da montaj; hiç girilmediyse null. */
+  sahaIsi: SahaIsi | null
 }
 // Durum ilerletme cevabı: hangi durumdan hangisine geçildi
 export type SiparisDurumResponse = { siparisId: number; oncekiDurum: SiparisDurumKodu; yeniDurum: SiparisDurumKodu }

@@ -4,9 +4,11 @@ import KorumaliAlan from './bilesenler/KorumaliAlan.tsx'
 import Yerlesim from './bilesenler/Yerlesim.tsx'
 import OturumSaglayici from './oturum/OturumSaglayici.tsx'
 import AnaSayfa from './sayfalar/AnaSayfa.tsx'
+import CalisanlarSayfasi from './sayfalar/CalisanlarSayfasi.tsx'
 import DavetKoduSayfasi from './sayfalar/DavetKoduSayfasi.tsx'
 import DikisIsleriSayfasi from './sayfalar/DikisIsleriSayfasi.tsx'
 import DukkanEkleSayfasi from './sayfalar/DukkanEkleSayfasi.tsx'
+import FabrikaListesiSayfasi from './sayfalar/FabrikaListesiSayfasi.tsx'
 import FiyatListemSayfasi from './sayfalar/FiyatListemSayfasi.tsx'
 import GirisSayfasi from './sayfalar/GirisSayfasi.tsx'
 import KatalogSayfasi from './sayfalar/KatalogSayfasi.tsx'
@@ -16,6 +18,7 @@ import SiparisDetaySayfasi from './sayfalar/SiparisDetaySayfasi.tsx'
 import SiparislerSayfasi from './sayfalar/SiparislerSayfasi.tsx'
 import TerzilerSayfasi from './sayfalar/TerzilerSayfasi.tsx'
 import YeniSiparisSayfasi from './sayfalar/YeniSiparisSayfasi.tsx'
+import YeniTadilatSayfasi from './sayfalar/YeniTadilatSayfasi.tsx'
 
 // Rol ve yetki kuralları arka uçtaki @PreAuthorize kurallarıyla aynıdır.
 // Uygulamanın kökü: oturum bağlamı + sayfa yönlendirmeleri (router).
@@ -42,16 +45,22 @@ export default function App() {
               <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="SIPARIS_OLUSTURMA" />}>
                 {/* Yeni sipariş (siparişler/:id kuralından önce yazılır ki 'yeni' bir id sanılmasın) */}
                 <Route path="siparisler/yeni" element={<YeniSiparisSayfasi />} />
+                <Route path="siparisler/tadilat" element={<YeniTadilatSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki={SIPARIS_GOREN_YETKILER} />}>
                 {/* Sipariş listesi ve sipariş detayı */}
                 <Route path="siparisler" element={<SiparislerSayfasi />} />
                 <Route path="siparisler/:id" element={<SiparisDetaySayfasi />} />
               </Route>
+              <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="FABRIKA_SIPARISI" />}>
+                {/* Tedarikçilerden istenecek ürünler */}
+                <Route path="fabrika" element={<FabrikaListesiSayfasi />} />
+              </Route>
               <Route element={<KorumaliAlan roller={['PATRON']} />}>
                 {/* Yalnız patronun ekranları */}
                 <Route path="katalog" element={<KatalogSayfasi />} />
                 <Route path="davet" element={<DavetKoduSayfasi />} />
+                <Route path="calisanlar" element={<CalisanlarSayfasi />} />
                 <Route path="terziler" element={<TerzilerSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['TERZI']} />}>

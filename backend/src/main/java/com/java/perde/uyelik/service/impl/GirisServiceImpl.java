@@ -1,6 +1,7 @@
 package com.java.perde.uyelik.service.impl;
 
 import com.java.perde.ortak.exception.GecersizGirisException;
+import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.ortak.guvenlik.TokenUretici;
 import com.java.perde.uyelik.dto.request.GirisRequest;
 import com.java.perde.uyelik.dto.response.GirisResponse;
@@ -40,6 +41,10 @@ public class GirisServiceImpl implements GirisService {
         if (calisan instanceof Patron patron) {
             token = tokenUretici.uret(patron.getId(), "PATRON", patron.getDukkan().getId(), null);
         } else if (calisan instanceof Eleman eleman) {
+            // Şifre doğru olduğu için sebebi söylenebilir; yanlış şifreyle deneyen bunu öğrenemez.
+            if (!eleman.isAktif()) {
+                throw new IsKuraliException("Girişiniz kapatılmış, patronunuzla görüşün");
+            }
             List<String> yetkiler = eleman.getYetkiler().stream().map(Yetki::name).sorted().toList();
             token = tokenUretici.uret(eleman.getId(), "ELEMAN", eleman.getDukkan().getId(), yetkiler);
         } else if (calisan instanceof Terzi terzi) {

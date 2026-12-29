@@ -20,4 +20,7 @@ public interface UrunTuruService {
     // Dükkanın UrunTuru kaydı; yoksa ya da başka dükkanınsa "bulunamadı" (404).
     UrunTuru dukkaninUrunTurunuGetir(Long dukkanId, Long id);
 
+    // Dükkanın TADILAT ailesindeki ürün türü; hiç yoksa "Tadilat" adıyla oluşturulur (patron elle eklemek zorunda kalmasın).
+    UrunTuru tadilatTuru(Long dukkanId);
+
 }

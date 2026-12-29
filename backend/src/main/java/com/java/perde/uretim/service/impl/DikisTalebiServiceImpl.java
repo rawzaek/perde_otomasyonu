@@ -1,6 +1,5 @@
 package com.java.perde.uretim.service.impl;
 
-import com.java.perde.katalog.enums.UrunAilesi;
 import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.ortak.exception.KayitBulunamadiException;
 import com.java.perde.siparis.dto.response.SiparisKalemiResponse;
@@ -19,6 +18,7 @@ import com.java.perde.uretim.olay.DikisTalebiKabulEdildi;
 import com.java.perde.uretim.repository.DikisTalebiRepository;
 import com.java.perde.uretim.repository.TerziFiyatListesiRepository;
 import com.java.perde.uretim.service.DikisTalebiService;
+import com.java.perde.uretim.ucret.TerziUcretHesabi;
 import com.java.perde.uyelik.entity.Terzi;
 import com.java.perde.uyelik.service.TerziDukkanService;
 import java.math.BigDecimal;
@@ -59,14 +59,16 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
         if (talepRepository.gecerliTalep(siparisId).isPresent()) {
             throw new IsKuraliException("Bu siparişin dikişi zaten terziye gönderilmiş");
         }
-        BigDecimal metre = siparisService.detay(dukkanId, true, siparisId).kalemler().stream()
-                .filter(k -> k.aile() == UrunAilesi.KUMASLI)
-                .map(SiparisKalemiResponse::kumasMetresi)
-                .filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (metre.signum() == 0) {
-            throw new IsKuraliException("Siparişte dikilecek kumaşlı ürün yok");
+        List<SiparisKalemiResponse> dikilecekler = siparisService.detay(dukkanId, true, siparisId).kalemler().stream()
+                .filter(SiparisKalemiResponse::terziyeGider)
+                .toList();
+        if (dikilecekler.isEmpty()) {
+            throw new IsKuraliException("Siparişte terziye gidecek kumaşlı ürün yok");
         }
+        BigDecimal metre = dikilecekler.stream()
+                .map(SiparisKalemiResponse::kumasMetresi)
+                .filter(Objects::nonNull) // Tadilatta kumaş metresi yoktur
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         List<Terzi> secilenler = terziDukkanService.dukkaninTerzileri(dukkanId).stream()
                 .filter(t -> istek.terziIdler().contains(t.getId()))
                 .toList();
@@ -80,7 +82,7 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
         talep.setTerziler(new HashSet<>(secilenler));
         talepRepository.save(talep);
         olayYayinlayici.publishEvent(new DikisTalebiGonderildi(
-                talep.getId(), siparisId, dukkanId, secilenler.stream().map(Terzi::getId).toList()));
+                talep.getId(), siparisId, dukkanId, secilenler.stream().map(Terzi::getId).toList(), siparis.isTadilat()));
         return talepMapper.dukkanCevabi(talep, true);
     }
 
@@ -113,7 +115,7 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
     public List<DikisIsiResponse> terzininIsleri(Long terziId) {
         List<TerziFiyatListesi> listeler = fiyatListesiRepository.findByTerziId(terziId);
         return talepRepository.terzininIsleri(terziId).stream()
-                .map(t -> terziCevabi(t, dikisFiyati(listeler, t).orElse(null)))
+                .map(t -> terziCevabi(t, listeler))
                 .toList();
     }
 
@@ -125,9 +127,12 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
         if (talep.getKabulEden() != null && !talep.getKabulEden().getId().equals(terziId)) {
             throw baskasiAldi();
         }
-        BigDecimal fiyat = dikisFiyati(fiyatListesiRepository.findByTerziId(terziId), talep)
-                .orElseThrow(() -> new IsKuraliException("Önce bu dükkan için metre başı \"Dikiş\" fiyatınızı girin"));
-        talep.kabulEt(terzi, fiyat);
+        List<TerziFiyatListesi> listeler = fiyatListesiRepository.findByTerziId(terziId);
+        TerziUcretHesabi hesap = ucretHesabi(talep, siparisDetayi(talep), listeler);
+        if (!hesap.eksikFiyatlar().isEmpty()) {
+            throw new IsKuraliException("Önce bu dükkan için fiyatınızı girin: " + String.join(", ", hesap.eksikFiyatlar()));
+        }
+        talep.kabulEt(terzi, hesap.birimFiyat(), hesap.ucret());
         try {
             talepRepository.flush(); // Yazma şimdi yapılsın ki aynı anda başkası aldıysa burada anlaşılsın (@Version)
         } catch (OptimisticLockingFailureException e) {
@@ -135,7 +140,7 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
         }
         olayYayinlayici.publishEvent(new DikisTalebiKabulEdildi(
                 talepId, talep.getSiparis().getId(), talep.getSiparis().getDukkan().getId(), terziId));
-        return terziCevabi(talep, fiyat);
+        return terziCevabi(talep, listeler);
     }
 
     @Override
@@ -145,24 +150,30 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
                 .filter(t -> t.getKabulEden() == null || t.getKabulEden().getId().equals(terziId))
                 .orElseThrow(DikisTalebiServiceImpl::isYok);
         talep.tamamla();
-        return terziCevabi(talep, null);
+        return terziCevabi(talep, List.of()); // Ücret kabulde sabitlendi, listeye bakılmaz
     }
 
     // ------------------------------------------------------------------ Yardımcılar
 
-    private DikisIsiResponse terziCevabi(DikisTalebi talep, BigDecimal guncelFiyat) {
-        Siparis siparis = talep.getSiparis();
-        SiparisResponse detay = siparisService.detay(siparis.getDukkan().getId(), true, siparis.getId());
-        return talepMapper.terziCevabi(talep, detay, guncelFiyat);
+    private DikisIsiResponse terziCevabi(DikisTalebi talep, List<TerziFiyatListesi> listeler) {
+        SiparisResponse siparis = siparisDetayi(talep);
+        return talepMapper.terziCevabi(talep, siparis, ucretHesabi(talep, siparis, listeler));
     }
 
-    // Terzinin, talebin dükkanına özel dikiş fiyatı
-    private static Optional<BigDecimal> dikisFiyati(List<TerziFiyatListesi> listeler, DikisTalebi talep) {
+    private SiparisResponse siparisDetayi(DikisTalebi talep) {
+        return siparisService.detay(talep.getSiparis().getDukkan().getId(), true, talep.getSiparis().getId());
+    }
+
+    // İş alındıysa sabitlenen ücret; alınmadıysa terzinin, talebin dükkanına özel listesindeki fiyatlarla
+    private static TerziUcretHesabi ucretHesabi(DikisTalebi talep, SiparisResponse siparis, List<TerziFiyatListesi> listeler) {
+        if (talep.getKabulEden() != null) {
+            return new TerziUcretHesabi(talep.getBirimFiyat(), talep.getUcret(), List.of());
+        }
         Long dukkanId = talep.getSiparis().getDukkan().getId();
-        return listeler.stream()
+        Optional<TerziFiyatListesi> liste = listeler.stream()
                 .filter(l -> l.getDukkan() != null && l.getDukkan().getId().equals(dukkanId))
-                .findFirst()
-                .flatMap(TerziFiyatListesi::dikisFiyati);
+                .findFirst();
+        return TerziUcretHesabi.hesapla(liste, siparis, talep.getKumasMetresi());
     }
 
     private static KayitBulunamadiException isYok() {

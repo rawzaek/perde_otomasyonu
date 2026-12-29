@@ -19,10 +19,12 @@ public record SiparisResponse(
         Long adresId,
         AdresResponse adres,      // Ölçüye gidecek kişi adresi buradan görür
         SiparisDurumKodu durum,
+        boolean tadilat,          // Tadilat siparişi mi; öyleyse her kalemin tadilat alanı doludur
         String iptalGerekcesi,    // Sadece iptal edilmişse dolu
         BigDecimal tahminiUcret,  // Ölçü girildikten sonra ölçü sonrası fiyatı gösterir
         Long olcuyuAlanId,         // Ölçü girilene kadar boş
         String olcuyuAlanAdSoyad,
+        List<SahaIsiResponse> sahaIsleri, // Ölçü ve montaj: ne zaman, kim gidiyor. Hiç girilmediyse boş liste
         List<SiparisKalemiResponse> kalemler,
         List<String> uyarilar
 ) {

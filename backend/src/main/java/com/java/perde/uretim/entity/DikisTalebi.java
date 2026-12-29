@@ -17,7 +17,6 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
@@ -55,7 +54,7 @@ public class DikisTalebi extends BaseEntity {
     private Set<Terzi> terziler = new HashSet<>();
 
     @Column(precision = 8, scale = 2, nullable = false)
-    private BigDecimal kumasMetresi; // Kumaşlı kalemlerin toplam kumaşı
+    private BigDecimal kumasMetresi; // Kumaşlı kalemlerin toplam kumaşı; tadilatta 0
 
     // Aşağıdakiler kabul edilince dolar. Ücret o anda sabitlenir: terzi fiyatını sonra değiştirse de aynı kalır.
     @ManyToOne(fetch = FetchType.LAZY)
@@ -63,7 +62,7 @@ public class DikisTalebi extends BaseEntity {
     private Terzi kabulEden;
 
     @Column(precision = 12, scale = 2)
-    private BigDecimal birimFiyat;
+    private BigDecimal birimFiyat; // Metre başı dikiş; tadilatta boş
 
     @Column(precision = 12, scale = 2)
     private BigDecimal ucret;
@@ -74,11 +73,11 @@ public class DikisTalebi extends BaseEntity {
     @Column
     private Instant tamamlanmaZamani;
 
-    public void kabulEt(Terzi terzi, BigDecimal dikisFiyati) {
+    public void kabulEt(Terzi terzi, BigDecimal birimFiyat, BigDecimal ucret) {
         durumaGec(durumNesnesi().kabulEt());
         this.kabulEden = terzi;
-        this.birimFiyat = dikisFiyati;
-        this.ucret = ucretHesapla(dikisFiyati);
+        this.birimFiyat = birimFiyat;
+        this.ucret = ucret;
         this.kabulZamani = Instant.now();
     }
 
@@ -93,11 +92,6 @@ public class DikisTalebi extends BaseEntity {
 
     public void siparisIptalEdildi() {
         durumaGec(durumNesnesi().siparisIptalEdildi());
-    }
-
-    // Ücret = metre başı dikiş fiyatı x toplam kumaş metresi, kuruşa yuvarlanmış
-    public BigDecimal ucretHesapla(BigDecimal dikisFiyati) {
-        return dikisFiyati.multiply(kumasMetresi).setScale(2, RoundingMode.HALF_UP);
     }
 
     private DikisTalebiDurumu durumNesnesi() {

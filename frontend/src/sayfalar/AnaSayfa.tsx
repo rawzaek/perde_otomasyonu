@@ -30,6 +30,7 @@ export default function AnaSayfa() {
   if (!kullanici) return null
   if (kullanici.rol === 'TERZI') return <TerziPanosu />
   const siparisGorur = yetkiVar(SIPARIS_GOREN_YETKILER)
+  const yetkilerim = YETKILER.filter((y) => kullanici.yetkiler.includes(y.kod))
 
   return (
     <>
@@ -39,11 +40,11 @@ export default function AnaSayfa() {
       {kullanici.rol === 'ELEMAN' && (
         <section className="yetki-bolumu">
           <h2>Yetkileriniz</h2>
-          {kullanici.yetkiler.length === 0 ? (
+          {yetkilerim.length === 0 ? (
             <p className="soluk">Size henüz yetki verilmemiş.</p>
           ) : (
             <ul className="etiketler">
-              {YETKILER.filter((y) => kullanici.yetkiler.includes(y.kod)).map((y) => <li key={y.kod}>{y.ad}</li>)}
+              {yetkilerim.map((y) => <li key={y.kod}>{y.ad}</li>)}
             </ul>
           )}
           <p className="soluk">Patron yetkilerinizi değiştirirse yenileri çıkış yapıp yeniden girince görünür.</p>

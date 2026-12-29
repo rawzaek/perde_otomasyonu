@@ -8,17 +8,20 @@ import java.util.List;
 /**
  * Terzinin gördüğü dikiş işi. Müşterinin sadece adı vardır; soyadı, telefonu ve adresi bilerek yoktur.
  * ucret: iş alındıysa sabitlenen, alınmadıysa terzinin şu anki fiyatıyla hesaplanan tutar.
- * Terzi bu dükkana metre başı "Dikiş" fiyatı girmemişse birimFiyat ve ucret boştur (null), iş kabul edilemez.
+ * tadilat true ise yeni dikiş değil, müşterinin perdesinde değişikliktir; ürünlerin islemler alanı doludur.
+ * eksikFiyatlar: terzinin bu dükkana fiyat girmediği işler (ör. "Dikiş"). Boş değilse ucret boştur, iş kabul edilemez.
  */
 public record DikisIsiResponse(
         Long id,
         DikisTalebiDurumKodu durum,
+        boolean tadilat,
         Long dukkanId,
         String dukkanAd,
         String musteriAd,
         BigDecimal kumasMetresi,
-        BigDecimal birimFiyat,
+        BigDecimal birimFiyat, // Metre başı dikiş; tadilatta boş
         BigDecimal ucret,
+        List<String> eksikFiyatlar,
         Instant gonderilmeZamani,
         Instant kabulZamani,
         Instant tamamlanmaZamani,
@@ -30,10 +33,16 @@ public record DikisIsiResponse(
             Long id,
             String odaAdi,
             String urunTuruAd,
-            String kumasAd,
+            String kumasAd, // Tadilatta perdenin türü
             BigDecimal kumasMetresi,
-            List<DikisOlcusu> olculer
+            List<DikisOlcusu> olculer,
+            String aciklama,
+            List<TadilatIsi> islemler // Sadece tadilatta dolu
     ) {
+    }
+
+    /** Kısaltmada yeniOlcu (cm) dolu; adet: parça ya da düğme sayısı. */
+    public record TadilatIsi(Long id, String ad, int adet, BigDecimal yeniOlcu) {
     }
 
     public record DikisOlcusu(Long id, BigDecimal en, BigDecimal boy, BigDecimal pileOrani, String camAciklamasi) {

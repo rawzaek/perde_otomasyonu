@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
+import { sahaIsiOzeti } from '../api/sahaIsi.ts'
 import { bittiMi, DURUMLAR, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse } from '../api/siparis.ts'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import { KumasSeridi } from '../bilesenler/KumasOrnegi.tsx'
@@ -94,9 +95,19 @@ export default function SiparislerSayfasi() {
     <section>
       <div className="sayfa-basligi">
         <h1>Siparişler</h1>
-        {/* Yeni sipariş düğmesi yalnız sipariş oluşturabilene görünür */}
-        {yetkiVar('SIPARIS_OLUSTURMA') && (
-          <Link to="/siparisler/yeni" className="dugme ana"><Simge ad="arti" />Yeni sipariş</Link>
+        {/* Her düğme yalnız o işi yapabilene görünür */}
+        {yetkiVar(['FABRIKA_SIPARISI', 'SIPARIS_OLUSTURMA']) && (
+          <div className="dugmeler">
+            {yetkiVar('FABRIKA_SIPARISI') && (
+              <Link to="/fabrika" className="dugme"><Simge ad="fabrika" />Fabrika listesi</Link>
+            )}
+            {yetkiVar('SIPARIS_OLUSTURMA') && (
+              <>
+                <Link to="/siparisler/tadilat" className="dugme"><Simge ad="cetvel" />Tadilat al</Link>
+                <Link to="/siparisler/yeni" className="dugme ana"><Simge ad="arti" />Yeni sipariş</Link>
+              </>
+            )}
+          </div>
         )}
       </div>
 
@@ -146,7 +157,9 @@ export default function SiparislerSayfasi() {
             <KumasSeridi kumaslar={kumaslar(s)} />
             <span>
               <strong>{s.musteriAdSoyad}</strong>
-              <small>No {s.id}, {s.kalemSayisi} kalem</small>
+              <small>No {s.id}, {s.tadilat ? `tadilat, ${s.kalemSayisi} perde` : `${s.kalemSayisi} kalem`}</small>
+              {/* Ölçü ya da montaj bekliyorsa kimin ne zaman gideceği */}
+              <small>{sahaIsiOzeti(s.durum, s.sahaIsi)}</small>
             </span>
             <span className="satir-durumu"><DurumIlerlemesi durum={s.durum} /></span>
             <span className="satir-suresi"><BeklemeSuresi durum={s.durum} olusturulmaZamani={s.olusturulmaZamani} /></span>

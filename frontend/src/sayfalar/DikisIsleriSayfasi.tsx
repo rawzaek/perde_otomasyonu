@@ -83,22 +83,27 @@ export default function DikisIsleriSayfasi() {
         {gorunenler.map((is) => (
           <article key={is.id}>
             <div className="kalem-basligi">
-              <h2>{is.dukkanAd}</h2>
+              <h2>{is.dukkanAd} {is.tadilat && <span className="rozet durum-montaj_bekliyor">Tadilat</span>}</h2>
               {is.durum !== 'IPTAL_EDILDI' && is.ucret != null && <strong>{tl(is.ucret)}</strong>}
             </div>
             <p className="soluk">
-              Müşteri: {is.musteriAd}. {tarih(is.gonderilmeZamani)} günü gönderildi. Toplam {sayi(is.kumasMetresi)} m kumaş
-              {is.birimFiyat != null && `, metresi ${tl(is.birimFiyat)}`}.
+              Müşteri: {is.musteriAd}. {tarih(is.gonderilmeZamani)} günü gönderildi.
+              {is.tadilat
+                ? ' Müşterinin kendi perdesinde değişiklik yapılacak.'
+                : ` Toplam ${sayi(is.kumasMetresi)} m kumaş${is.birimFiyat == null ? '' : `, metresi ${tl(is.birimFiyat)}`}.`}
             </p>
             {is.urunler.map((u) => <Urun key={u.id} urun={u} />)}
 
-            {is.durum === 'BEKLIYOR' && (is.birimFiyat == null ? (
+            {is.durum === 'BEKLIYOR' && (is.ucret == null ? (
               <p className="bildirim uyari">
-                <span>Kabul edebilmek için bu dükkana metre başı "Dikiş" fiyatınızı girin.</span>
+                <span>
+                  Kabul edebilmek için bu dükkana şu adla {is.tadilat ? 'adet, perde ya da düğme' : 'metre'} başı fiyat girin:{' '}
+                  {is.eksikFiyatlar.join(', ')}.
+                </span>
                 <Link to={`/fiyat-listem?dukkan=${is.dukkanId}`} className="dugme kucuk">Fiyat gir</Link>
               </p>
             ) : (
-              <OnayliDugme yazi="Kabul et" soru={`İşi ${tl(is.ucret!)} karşılığında alıyorsunuz. Sonra bırakamazsınız.`}
+              <OnayliDugme yazi="Kabul et" soru={`İşi ${tl(is.ucret)} karşılığında alıyorsunuz. Sonra bırakamazsınız.`}
                 kapali={gonderiliyor} yap={() => yap(() => dikisKabulEt(is.id), 'İş sizin. Kolay gelsin!', 1)} />
             ))}
             {is.durum === 'KABUL_EDILDI' && (
@@ -114,8 +119,24 @@ export default function DikisIsleriSayfasi() {
   )
 }
 
-// Dikilecek bir ürün: oda, kumaş ve cam ölçüleri
+// Terzinin yapacağı bir ürün: dikişte kumaş ve cam ölçüleri, tadilatta yapılacak işlemler
 function Urun({ urun }: { urun: DikilecekUrun }) {
+  if (urun.islemler.length > 0) {
+    return (
+      <>
+        <h3>{urun.odaAdi}</h3>
+        <p className="soluk">{urun.kumasAd}{urun.aciklama && `, ${urun.aciklama}`}</p>
+        <table className="olcu-tablosu">
+          <thead><tr><th>İşlem</th><th>Yeni ölçü</th><th>Adet</th></tr></thead>
+          <tbody>
+            {urun.islemler.map((i) => (
+              <tr key={i.id}><td>{i.ad}</td><td>{i.yeniOlcu == null ? '-' : `${sayi(i.yeniOlcu)} cm`}</td><td>{i.adet}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    )
+  }
   return (
     <>
       <h3>{urun.odaAdi}</h3>

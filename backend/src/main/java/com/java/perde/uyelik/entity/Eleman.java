@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -36,5 +37,10 @@ public class Eleman extends Calisan {
     @Enumerated(EnumType.STRING) // Enum sıra numarası yerine adıyla kaydedilir
     @Column(name = "yetki", nullable = false, length = 50)
     private Set<Yetki> yetkiler = new HashSet<>();
+
+    // Patron, ayrılan elemanın girişini kapatınca false olur. Kayıt silinmez: siparişleri ve maaş geçmişi durur.
+    @ColumnDefault("true") // Var olan elemanlar bu sütun eklenirken girişe açık sayılır
+    @Column(nullable = false)
+    private boolean aktif = true;
 
 }

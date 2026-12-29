@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { dikisTalebiGetir, type DikisTalebi } from '../api/dikisTalebi.ts'
+import { dikisTalebiGetir, terziUcreti, type DikisTalebi } from '../api/dikisTalebi.ts'
+import { gunAy } from '../api/fabrikaListesi.ts'
 import { alanHatalariListesi, hataMesaji } from '../api/istemci.ts'
 import { katalogSecim, tl, type KatalogSecim } from '../api/katalog.ts'
+import { beklenenSahaIsi } from '../api/sahaIsi.ts'
 import {
   bittiMi, durumBilgisi, durumIlerlet, kalemDegisebilir, kalemEkle, kalemSil, olcuDegisebilir, olculeriKaydet,
-  siparisGetir, siparisIptal,
+  siparisGetir, siparisIptal, STOR_ADI,
   type SiparisDurumResponse, type SiparisKalemiResponse, type SiparisResponse,
 } from '../api/siparis.ts'
+import type { TadilatResponse } from '../api/tadilat.ts'
 import Alan from '../bilesenler/Alan.tsx'
 import DikisTalebiKutusu from '../bilesenler/DikisTalebiKutusu.tsx'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import KumasOrnegi from '../bilesenler/KumasOrnegi.tsx'
 import { ornekAdi } from '../bilesenler/kumasGorunumu.ts'
+import SahaIsiKutusu from '../bilesenler/SahaIsiKutusu.tsx'
 import Simge from '../bilesenler/Simge.tsx'
 import { siparisAdimlari } from '../bilesenler/siparisAdimlari.ts'
 import { DurumRozeti } from '../bilesenler/SiparisDurumu.tsx'
@@ -22,8 +26,6 @@ import {
 } from '../bilesenler/siparisTaslak.ts'
 import { useOturum } from '../oturum/baglam.ts'
 
-// Stor türünün ekranda görünen adı
-const STOR_ADI = { NORMAL: 'normal stor', ZEBRA: 'zebra stor' } as const
 // Sayıyı Türkçe ondalıkla (virgülle) yazar; boşsa boş metin
 const sayiYaz = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
 
@@ -98,12 +100,20 @@ export default function SiparisDetaySayfasi() {
   const iptalEdebilir = !bittiMi(siparis.durum) && yetkiVar('SIPARIS_IPTAL')
   // Terzideki dikiş bitmeden sipariş ilerletilemez (arka uç da engeller)
   const dikisSuruyor = dikis?.durum === 'BEKLIYOR' || dikis?.durum === 'KABUL_EDILDI'
-  // Dikilecek toplam kumaş; stor, jaluzi ve kornişte dikiş yoktur
-  const dikilecekMetre = siparis.kalemler.filter((k) => k.aile === 'KUMASLI').reduce((t, k) => t + (k.kumasMetresi ?? 0), 0)
-  const terziyeGonderilebilir = dikis === null && patron && siparis.durum === 'HAZIRLANIYOR' && dikilecekMetre > 0
-  // İşi alan belliyse ölçü ve kalem değişikliğini yalnız o ve patron yapar.
-  const isiBaskasiAldi = !patron && siparis.olcuyuAlanId != null && siparis.olcuyuAlanId !== kullanici?.id
-  const olcuGirebilir = olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && yetkiVar('OLCU_GIRME_DUZENLEME')
+  // Terzinin işi: kumaşlı ürünün dikişi ya da kumaş perdenin tadilatı; stor, jaluzi ve korniş gitmez
+  const terziyeGonderilebilir = dikis === null && patron && siparis.durum === 'HAZIRLANIYOR' &&
+    siparis.kalemler.some((k) => k.aile === 'KUMASLI' || k.tadilat?.perdeTuru === 'KUMAS')
+  // Şu an beklenen ev işi (ölçü ya da montaj) ve varsa kayıtları
+  const beklenenIs = beklenenSahaIsi(siparis.durum)
+  const olcuyeGiden = siparis.sahaIsleri.find((i) => i.tur === 'OLCU')
+  const montajaGiden = siparis.sahaIsleri.find((i) => i.tur === 'MONTAJ')?.gidenAdSoyad
+  // Ölçüyü girebilecek tek kişi (patron dışında): ölçüye giden, o belli değilse ölçüyü ilk giren. Kimse yoksa herkes girebilir.
+  const olcuyuBaskasiAldi = !patron && siparis.olcuyuAlanId != null && siparis.olcuyuAlanId !== kullanici?.id
+  const olcuyeBaskasiGidiyor = !patron && olcuyeGiden?.gidenId != null && olcuyeGiden.gidenId !== kullanici?.id
+  const olcuyeBenGidiyorum = olcuyeGiden?.gidenId != null && olcuyeGiden.gidenId === kullanici?.id
+  const isiBaskasiAldi = olcuyuBaskasiAldi && !olcuyeBenGidiyorum
+  const olcuGirebilir = !siparis.tadilat && olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && !olcuyeBaskasiGidiyor &&
+    yetkiVar('OLCU_GIRME_DUZENLEME')
   const kalemDegistirebilir = kalemDegisebilir(siparis.durum) && !isiBaskasiAldi &&
     yetkiVar(['SIPARIS_OLUSTURMA', 'OLCU_GIRME_DUZENLEME'])
 
@@ -149,7 +159,10 @@ export default function SiparisDetaySayfasi() {
     : ((konum.state as { uyarilar?: string[] } | null)?.uyarilar ?? [])
 
   // Patrona gelen maliyetlerin toplamı; elemana bu alanlar boş (null) gelir
-  const maliyet = patron ? maliyetToplami(siparis.kalemler) : null
+  // Tadilatta malzeme ve kâr yoktur, dağılım gösterilmez
+  const maliyet = patron && !siparis.tadilat ? maliyetToplami(siparis.kalemler) : null
+  // Tadilat, Talep alındı ve Ölçü bekliyor adımlarından geçmez
+  const atlanan = siparis.tadilat ? 2 : 0
   const { adlar, sira } = siparisAdimlari(siparis.durum)
 
   return (
@@ -160,9 +173,10 @@ export default function SiparisDetaySayfasi() {
         <div>
           <h1>{siparis.musteriAdSoyad}</h1>
           <p>
-            Sipariş no {siparis.id}.
+            {siparis.tadilat ? 'Tadilat siparişi' : 'Sipariş'} no {siparis.id}.
             {adres && ` ${adres.baslik ? `${adres.baslik}: ` : ''}${adres.acikAdres}, ${adres.mahalle ? `${adres.mahalle}, ` : ''}${adres.ilce}/${adres.il}.`}
             {siparis.olcuyuAlanAdSoyad && ` Ölçüyü alan: ${siparis.olcuyuAlanAdSoyad}.`}
+            {siparis.durum === 'TESLIM_EDILDI' && montajaGiden && ` Montaja giden: ${montajaGiden}.`}
           </p>
         </div>
         <DurumRozeti durum={siparis.durum} />
@@ -172,10 +186,10 @@ export default function SiparisDetaySayfasi() {
       {siparis.durum === 'IPTAL_EDILDI' ? (
         <p className="bildirim uyari">Sipariş iptal edildi. Gerekçe: {siparis.iptalGerekcesi}</p>
       ) : (
-        <ol className="durum-adimlari" aria-label="Sipariş durumu">
-          {adlar.map((ad, i) => (
-            <li key={ad} aria-current={i === sira ? 'step' : undefined}
-              className={i < sira ? 'gecti' : i === sira ? `simdi durum-${siparis.durum.toLowerCase()}` : undefined}>
+        <ol className={siparis.tadilat ? 'durum-adimlari kisa' : 'durum-adimlari'} aria-label="Sipariş durumu">
+          {adlar.slice(atlanan).map((ad, i) => (
+            <li key={ad} aria-current={i === sira - atlanan ? 'step' : undefined}
+              className={i < sira - atlanan ? 'gecti' : i === sira - atlanan ? `simdi durum-${siparis.durum.toLowerCase()}` : undefined}>
               {ad}
             </li>
           ))}
@@ -191,10 +205,13 @@ export default function SiparisDetaySayfasi() {
           Bu siparişin ölçüsünü {siparis.olcuyuAlanAdSoyad} aldı; değişiklikleri o ya da patron yapabilir.
         </p>
       )}
+      {!isiBaskasiAldi && olcuyeBaskasiGidiyor && olcuDegisebilir(siparis.durum) && yetkiVar('OLCU_GIRME_DUZENLEME') && (
+        <p className="bildirim uyari">Ölçüye {olcuyeGiden.gidenAdSoyad} gidiyor; ölçüyü o ya da patron girebilir.</p>
+      )}
 
       <div className="ozetli-duzen">
         <div>
-          <h2>{siparis.kalemler.length} kalem</h2>
+          <h2>{siparis.kalemler.length} {siparis.tadilat ? 'perde' : 'kalem'}</h2>
           {siparis.kalemler.map((k) => (
             <article key={k.id} className="siparis-kalemi">
               <KumasOrnegi ad={ornekAdi(k.katalogKalemiAd, k.urunTuruAd)} />
@@ -207,6 +224,12 @@ export default function SiparisDetaySayfasi() {
                   {k.urunTuruAd}{k.storTuru && ` (${STOR_ADI[k.storTuru]})`}, {k.katalogKalemiAd}
                   {k.kumasMetresi != null && `, ${sayiYaz(k.kumasMetresi)} m kumaş`}
                 </p>
+                {/* Fabrika listesindeki işaret; tadilatta fabrikadan ürün istenmez */}
+                {k.fabrikaSiparisZamani ? (
+                  <p>Fabrikaya {gunAy(k.fabrikaSiparisZamani)} günü sipariş verildi.</p>
+                ) : siparis.durum === 'HAZIRLANIYOR' && !siparis.tadilat && (
+                  <p className="soluk">Fabrikaya henüz sipariş verilmedi.</p>
+                )}
 
                 {/* Ölçü formu açıksa form, değilse ölçü tablosu ve kalemin düğmeleri */}
                 {olcuKalemi === k.id ? (
@@ -220,7 +243,7 @@ export default function SiparisDetaySayfasi() {
                     }} />
                 ) : (
                   <>
-                    <OlcuTablosu kalem={k} />
+                    {k.tadilat ? <TadilatTablosu tadilat={k.tadilat} /> : <OlcuTablosu kalem={k} />}
                     {(olcuGirebilir || kalemDegistirebilir) && (
                       <div className="dugmeler">
                         {olcuGirebilir && (
@@ -271,9 +294,13 @@ export default function SiparisDetaySayfasi() {
               : <p className="buyuk-tutar">{tl(siparis.tahminiUcret)}</p>}
           </div>
           {maliyet && <MaliyetDagilimi {...maliyet} />}
+          {beklenenIs && (
+            <SahaIsiKutusu siparisId={siparisId} tur={beklenenIs} is={siparis.sahaIsleri.find((i) => i.tur === beklenenIs)}
+              olcuyuBaskasiAldi={beklenenIs === 'OLCU' && olcuyuBaskasiAldi} degisti={yukle} />
+          )}
           {(dikis || terziyeGonderilebilir) && (
-            <DikisTalebiKutusu siparisId={siparisId} talep={dikis ?? null} kumasMetresi={dikilecekMetre} patron={patron}
-              degisti={yukle} />
+            <DikisTalebiKutusu siparisId={siparisId} talep={dikis ?? null} patron={patron}
+              ucret={(fiyatlar) => terziUcreti(fiyatlar, siparis)} degisti={yukle} />
           )}
           {iptalAcik && iptalEdebilir ? (
             <IptalFormu gonderiliyor={ilerletiliyor} vazgec={() => setIptalAcik(false)}
@@ -330,6 +357,25 @@ function OlcuTablosu({ kalem }: { kalem: SiparisKalemiResponse }) {
         ))}
       </tbody>
     </table>
+  )
+}
+
+// Tadilat kaleminde yapılacak işlemler ve fiyatları
+function TadilatTablosu({ tadilat }: { tadilat: TadilatResponse }) {
+  return (
+    <>
+      {tadilat.aciklama && <p>{tadilat.aciklama}</p>}
+      <table className="olcu-tablosu">
+        <thead><tr><th>İşlem</th><th>Yeni ölçü</th><th>Adet</th><th>Tutar</th></tr></thead>
+        <tbody>
+          {tadilat.islemler.map((i) => (
+            <tr key={i.id}>
+              <td>{i.ad}</td><td>{i.yeniOlcu == null ? '-' : `${sayiYaz(i.yeniOlcu)} cm`}</td><td>{i.adet}</td><td>{tl(i.tutar)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   )
 }
 

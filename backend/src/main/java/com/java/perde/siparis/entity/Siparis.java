@@ -3,6 +3,7 @@ package com.java.perde.siparis.entity;
 import com.java.perde.ortak.entity.BaseEntity;
 import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.siparis.durum.SiparisDurumlari;
+import com.java.perde.siparis.enums.SahaIsiTuru;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.entity.Adres;
@@ -20,6 +21,7 @@ import jakarta.persistence.ManyToOne;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 
@@ -50,13 +52,18 @@ public class Siparis extends BaseEntity {
     @Column(length = 30, nullable = false)
     private SiparisDurumKodu durum = SiparisDurumKodu.TALEP_ALINDI; // Yeni sipariş hep bu durumla başlar
 
+    // Tadilat siparişi mi? Sadece müşterinin kendi perdesine yapılacak işlemleri içerir, yeni ürün içermez.
+    @ColumnDefault("false") // Var olan siparişler bu sütun eklenirken "tadilat değil" sayılır
+    @Column(nullable = false)
+    private boolean tadilat = false;
+
     // Tahmini ölçüyle hesaplanan ücret; ölçü gelmeden önce boş olabilir
     @Column(precision = 12, scale = 2) // Para: numeric(12,2), Java'da BigDecimal
     private BigDecimal tahminiUcret;
     // Not: evde ölçü girilince bu alan ölçü sonrası fiyatla üstüne yazılır (karar, 12 Aralık); ad değiştirilmedi.
 
-    // Siparişe ilk ölçüyü giren çalışan ("işi alan"). Sonraki ölçü düzenlemelerini sadece o ve patron yapabilir.
-    // Ölçü girilene kadar boştur. Sprint 6'da iş sistemi gelince "işi alan" oradan okunacak.
+    // Siparişin ölçüsünü giren çalışan ("işi alan"); ölçü girilene kadar boştur. Sonraki düzenlemeleri o ve patron yapar.
+    // Ölçüye kimin gideceği önceden belliyse SahaIsi'nde yazar; o zaman ölçüyü o kişi girer.
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "olcuyu_alan_id")
     private Calisan olcuyuAlan;
@@ -98,6 +105,11 @@ public class Siparis extends BaseEntity {
     // Şu anki durumdan ilerletmek için elemanın sahip olması gereken yetki (son durumda null)
     public Yetki ilerletmeYetkisi() {
         return SiparisDurumlari.kodundan(this.durum).ilerletmeYetkisi();
+    }
+
+    // Şu an müşterinin evinde yapılacak iş (ölçü ya da montaj); yoksa null
+    public SahaIsiTuru sahaIsiTuru() {
+        return SiparisDurumlari.kodundan(this.durum).sahaIsiTuru();
     }
 
     public boolean ilerlemekIcinOlcuGerekir() {
