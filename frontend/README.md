@@ -38,6 +38,7 @@ kullanıldığı için gerekmez.
 | Katalog (8 sekme) | patron | `/api/katalog/tedarikciler`, `urun-turleri`, `kumaslar`, `kornis-modelleri`, `stor-jaluzi-modelleri`, `kornis-tipleri`, `dahili-fiyatlar`, `kar-kurallari/{urunTuruId}` |
 | Davet kodu | patron | `POST /api/davet` |
 | Müşteriler (çok adresli kayıt + liste/arama, "Sipariş aç") | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `POST /api/musteri`, `GET /api/musteri?ad=` |
+| Çalışanlar (elemanların yetkilerini değiştirme, girişini kapatma/açma) | patron | `GET /api/dukkan/elemanlar`, `PUT .../{id}/yetkiler`, `PUT .../{id}/giris-izni` |
 | Terziler (bağlı terziler ve bu dükkana verdikleri fiyatlar, yalnız görme) | patron | `GET /api/dukkan/terziler` |
 | İşlerim (yeni dikiş ve tadilat işleri, dikilenler, bitenler; kabul et, dikiş bitti) | terzi | `GET /api/terzi/dikis-isleri`, `PUT .../{id}/kabul`, `PUT .../{id}/tamamla` |
 | Fiyat listem (ana liste ve dükkanlara özel listeler; iş ekle/düzenle/sil, ana listeden kopyala) | terzi | `GET /api/terzi/fiyat-listeleri`, `POST`/`PUT`/`DELETE /api/terzi/fiyat-kalemleri`, `POST /api/terzi/dukkanlar/{id}/fiyat-listesi/kopyala` |

@@ -27,7 +27,7 @@ public class ElemanMapper {
         return eleman;
     }
 
-    // Dükkan LAZY olduğu için servisin @Transactional metodu içinden çağrılmalıdır.
+    // Dükkan ve yetkiler LAZY olduğu için servisin @Transactional metodu içinden çağrılmalıdır.
     public ElemanResponse cevabaCevir(Eleman eleman) {
         return new ElemanResponse(
                 eleman.getId(),
@@ -37,7 +37,8 @@ public class ElemanMapper {
                 eleman.getEposta(),
                 eleman.getDukkan().getId(),
                 eleman.getDukkan().getAd(),
-                Set.copyOf(eleman.getYetkiler())
+                Set.copyOf(eleman.getYetkiler()),
+                eleman.isAktif()
         );
     }
 

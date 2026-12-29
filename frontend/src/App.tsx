@@ -4,6 +4,7 @@ import KorumaliAlan from './bilesenler/KorumaliAlan.tsx'
 import Yerlesim from './bilesenler/Yerlesim.tsx'
 import OturumSaglayici from './oturum/OturumSaglayici.tsx'
 import AnaSayfa from './sayfalar/AnaSayfa.tsx'
+import CalisanlarSayfasi from './sayfalar/CalisanlarSayfasi.tsx'
 import DavetKoduSayfasi from './sayfalar/DavetKoduSayfasi.tsx'
 import DikisIsleriSayfasi from './sayfalar/DikisIsleriSayfasi.tsx'
 import DukkanEkleSayfasi from './sayfalar/DukkanEkleSayfasi.tsx'
@@ -54,6 +55,7 @@ export default function App() {
                 {/* Yalnız patronun ekranları */}
                 <Route path="katalog" element={<KatalogSayfasi />} />
                 <Route path="davet" element={<DavetKoduSayfasi />} />
+                <Route path="calisanlar" element={<CalisanlarSayfasi />} />
                 <Route path="terziler" element={<TerzilerSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['TERZI']} />}>

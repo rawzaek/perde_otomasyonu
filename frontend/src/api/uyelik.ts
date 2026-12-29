@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './istemci.ts'
+import { apiGet, apiPost, apiPut } from './istemci.ts'
 
 // Arka uçtaki com.java.perde.uyelik DTO'larının birebir karşılıkları.
 
@@ -13,7 +13,10 @@ export type Yetki =
   | 'ODEME_ALMA' | 'TAKSIT_TAHSILATI' | 'OLCU_GIRME_DUZENLEME' | 'RANDEVU_OLUSTURMA' | 'IS_USTLENME'
   | 'URUN_DURUMU_GUNCELLEME' | 'TESLIM_VE_MONTAJ' | 'FABRIKA_SIPARISI' | 'SIPARIS_IPTAL'
 
-/** Elemana verilebilecek 13 yetki (enums/Yetki.java) ve ekranda görünen adları. */
+/**
+ * Elemana verilebilecek yetkiler (enums/Yetki.java) ve ekranda görünen adları.
+ * RANDEVU_OLUSTURMA, IS_USTLENME ve FABRIKA_SIPARISI arka uçta var ama henüz bir ekranı açmıyor; bu yüzden listelenmez.
+ */
 export const YETKILER: { kod: Yetki; ad: string }[] = [
   { kod: 'SIPARIS_OLUSTURMA', ad: 'Sipariş oluşturma (müşteri kaydı dahil)' },
   { kod: 'SIPARIS_GORUNTULEME', ad: 'Siparişleri görme' },
@@ -22,11 +25,8 @@ export const YETKILER: { kod: Yetki; ad: string }[] = [
   { kod: 'ODEME_ALMA', ad: 'Ödeme alma' },
   { kod: 'TAKSIT_TAHSILATI', ad: 'Taksit tahsilatı' },
   { kod: 'OLCU_GIRME_DUZENLEME', ad: 'Ölçü girme / düzenleme' },
-  { kod: 'RANDEVU_OLUSTURMA', ad: 'Randevu oluşturma' },
-  { kod: 'IS_USTLENME', ad: 'İş üstlenme' },
   { kod: 'URUN_DURUMU_GUNCELLEME', ad: 'Ürün durumu güncelleme' },
   { kod: 'TESLIM_VE_MONTAJ', ad: 'Teslim ve montaj' },
-  { kod: 'FABRIKA_SIPARISI', ad: 'Fabrika siparişi' },
   { kod: 'SIPARIS_IPTAL', ad: 'Sipariş iptali' },
 ]
 
@@ -43,7 +43,8 @@ export type KisiBilgileri = { ad: string; soyad: string; telefon: string; eposta
 export type PatronResponse = {
   id: number; ad: string; soyad: string; telefon: string; eposta: string; dukkanId: number; dukkanAd: string
 }
-export type ElemanResponse = PatronResponse & { yetkiler: Yetki[] }
+// aktif: false ise patron elemanın girişini kapatmıştır
+export type ElemanResponse = PatronResponse & { yetkiler: Yetki[]; aktif: boolean }
 export type TerziResponse = { id: number; ad: string; soyad: string; telefon: string; eposta: string }
 
 export type DavetKoduResponse = { kod: string; tur: DavetTuru; yetkiler: Yetki[]; gecerlilikBitisi: string }
@@ -74,6 +75,13 @@ export const terziKayit = (kisi: KisiBilgileri) => apiPost<TerziResponse>('/kayi
 // POST /api/davet (yalnız patron)
 export const davetKoduOlustur = (tur: DavetTuru, yetkiler: Yetki[]) =>
   apiPost<DavetKoduResponse>('/davet', { tur, yetkiler })
+
+// /api/dukkan/elemanlar (yalnız patron): elemanları listeler, yetkilerini ve giriş iznini değiştirir
+export const dukkaninElemanlari = () => apiGet<ElemanResponse[]>('/dukkan/elemanlar')
+export const elemanYetkileri = (id: number, yetkiler: Yetki[]) =>
+  apiPut<ElemanResponse>(`/dukkan/elemanlar/${id}/yetkiler`, { yetkiler })
+export const elemanGirisIzni = (id: number, aktif: boolean) =>
+  apiPut<ElemanResponse>(`/dukkan/elemanlar/${id}/giris-izni`, { aktif })
 
 // POST /api/terzi/dukkan-ekle (yalnız terzi)
 export const terziDukkanaBaglan = (kod: string) => apiPost<DukkanaBaglanmaResponse>('/terzi/dukkan-ekle', { kod })
