@@ -1,6 +1,7 @@
 package com.java.perde.ortak.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -72,6 +73,12 @@ public class GlobalHataYakalayici {
     @ExceptionHandler
     public ResponseEntity<HataCevabi> eksikDosya(MissingServletRequestPartException hata){
         return hataCevabi(HttpStatus.BAD_REQUEST, "İstekte eksik dosya var: " + hata.getRequestPartName());
+    }
+
+    // İki kişi aynı kaydı aynı anda değiştirdi; ikincisinin eski bilgiyle yazmasına izin verilmedi (@Version).
+    @ExceptionHandler
+    public ResponseEntity<HataCevabi> ayniAndaDegisti(OptimisticLockingFailureException hata){
+        return hataCevabi(HttpStatus.BAD_REQUEST, "Kayıt bu arada değişti, sayfayı yenileyip tekrar deneyin");
     }
 
     // @PreAuthorize kuralı sağlanmadığında fırlatılır. Aşağıdaki genel yakalayıcı bunu 500'e çevirmesin diye ayrıca yakalanır.

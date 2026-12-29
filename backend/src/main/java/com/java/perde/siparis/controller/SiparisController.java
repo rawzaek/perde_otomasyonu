@@ -41,7 +41,7 @@ public class SiparisController {
 
     // Siparişi görebilenler: patron, görüntüleme yetkilisi ve sipariş üzerinde iş yapabilen herkes.
     // (İlerletme ya da iptal yetkisi olan eleman siparişi açamazsa yetkisini kullanamaz.)
-    private static final String SIPARIS_GOREBILIR = "hasRole('PATRON') or hasAnyAuthority('YETKI_SIPARIS_GORUNTULEME', "
+    public static final String SIPARIS_GOREBILIR = "hasRole('PATRON') or hasAnyAuthority('YETKI_SIPARIS_GORUNTULEME', "
             + "'YETKI_SIPARIS_OLUSTURMA', 'YETKI_OLCU_GIRME_DUZENLEME', 'YETKI_MUSTERI_FIYAT_ONAYI', "
             + "'YETKI_URUN_DURUMU_GUNCELLEME', 'YETKI_TESLIM_VE_MONTAJ', 'YETKI_SIPARIS_IPTAL')";
 
