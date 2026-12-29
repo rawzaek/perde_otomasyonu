@@ -1,5 +1,6 @@
 package com.java.perde.siparis.durum;
 
+import com.java.perde.siparis.enums.SahaIsiTuru;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.enums.Yetki;
@@ -33,6 +34,11 @@ public interface SiparisDurumu {
     // "default": arayüzde gövdesi olan metot; sınıflar isterse kendi cevabını verir.
     default boolean olcuDegistirilebilir() {
         return false;
+    }
+
+    // Bu durumda müşterinin evine gidilecek bir iş var mı (ölçü, montaj)? Varsayılan yok (null).
+    default SahaIsiTuru sahaIsiTuru() {
+        return null;
     }
 
     // Siparişin işi bitti mi (teslim ya da iptal)? Biten sipariş ilerletilemez, iptal edilemez ve elemana gösterilmez.

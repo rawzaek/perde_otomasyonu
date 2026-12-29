@@ -15,7 +15,7 @@ export type Yetki =
 
 /**
  * Elemana verilebilecek yetkiler (enums/Yetki.java) ve ekranda görünen adları.
- * RANDEVU_OLUSTURMA, IS_USTLENME ve FABRIKA_SIPARISI arka uçta var ama henüz bir ekranı açmıyor; bu yüzden listelenmez.
+ * FABRIKA_SIPARISI arka uçta var ama henüz bir ekranı açmıyor; bu yüzden listelenmez.
  */
 export const YETKILER: { kod: Yetki; ad: string }[] = [
   { kod: 'SIPARIS_OLUSTURMA', ad: 'Sipariş oluşturma (müşteri kaydı dahil)' },
@@ -25,6 +25,8 @@ export const YETKILER: { kod: Yetki; ad: string }[] = [
   { kod: 'ODEME_ALMA', ad: 'Ödeme alma' },
   { kod: 'TAKSIT_TAHSILATI', ad: 'Taksit tahsilatı' },
   { kod: 'OLCU_GIRME_DUZENLEME', ad: 'Ölçü girme / düzenleme' },
+  { kod: 'RANDEVU_OLUSTURMA', ad: 'Randevu verme (ölçü ve montaj)' },
+  { kod: 'IS_USTLENME', ad: 'İş üstlenme (ölçü ya da montaj yetkisiyle)' },
   { kod: 'URUN_DURUMU_GUNCELLEME', ad: 'Ürün durumu güncelleme' },
   { kod: 'TESLIM_VE_MONTAJ', ad: 'Teslim ve montaj' },
   { kod: 'SIPARIS_IPTAL', ad: 'Sipariş iptali' },

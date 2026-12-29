@@ -14,6 +14,7 @@ public record SiparisOzetResponse(
         boolean tadilat,
         BigDecimal tahminiUcret,
         long kalemSayisi,
-        Instant olusturulmaZamani
+        Instant olusturulmaZamani,
+        SahaIsiResponse sahaIsi   // Şu an beklenen ölçü ya da montajın randevusu ve gideni; hiç girilmediyse boş
 ) {
 }

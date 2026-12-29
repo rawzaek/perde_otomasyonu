@@ -24,8 +24,10 @@ import com.java.perde.siparis.dto.response.SiparisResponse;
 import com.java.perde.siparis.entity.KumasliKalem;
 import com.java.perde.siparis.entity.MekanizmaliKalem;
 import com.java.perde.siparis.entity.Olcu;
+import com.java.perde.siparis.entity.SahaIsi;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.entity.SiparisKalemi;
+import com.java.perde.siparis.enums.SahaIsiTuru;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.fabrika.UrunFabrikasi;
 import com.java.perde.siparis.fabrika.UrunFabrikasiSecici;
@@ -36,11 +38,13 @@ import com.java.perde.siparis.fiyat.OlcuGirdisi;
 import com.java.perde.siparis.mapper.SiparisMapper;
 import com.java.perde.siparis.olay.SiparisDurumuDegisti;
 import com.java.perde.siparis.repository.OlcuRepository;
+import com.java.perde.siparis.repository.SahaIsiRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
 import com.java.perde.siparis.service.IlerletmeKontrolu;
 import com.java.perde.siparis.service.SiparisService;
 import com.java.perde.uyelik.entity.Adres;
+import com.java.perde.uyelik.entity.Calisan;
 import com.java.perde.uyelik.entity.Musteri;
 import com.java.perde.uyelik.enums.Yetki;
 import com.java.perde.uyelik.service.CalisanService;
@@ -72,6 +76,7 @@ public class SiparisServiceImpl implements SiparisService {
     private final SiparisRepository siparisRepository;
     private final SiparisKalemiRepository siparisKalemiRepository;
     private final OlcuRepository olcuRepository;
+    private final SahaIsiRepository sahaIsiRepository;
     private final SiparisMapper siparisMapper;
     private final ApplicationEventPublisher olayYayinlayici; // Spring'in olay yayınlayıcısı; dinleyenleri Spring bulur
     private final UrunFabrikasiSecici fabrikaSecici; // Ürüne göre kalem + hesaplayıcı takımını veren fabrika (Abstract Factory)
@@ -136,9 +141,15 @@ public class SiparisServiceImpl implements SiparisService {
         SiparisKalemi kalem = siparisKalemiRepository.findByIdAndSiparisId(kalemId, siparisId)
                 .orElseThrow(() -> new KayitBulunamadiException("Kalem bulunamadı"));
 
-        // İşi alan: ilk ölçüyü giren çalışan kaydedilir; sonra sadece o ve patron düzenleyebilir (karar, 12 Aralık)
-        isiAlanKontrolu(siparis, calisanId, patron);
-        if (siparis.getOlcuyuAlan() == null) {
+        // Ölçüye kimin gideceği belliyse ölçüyü sadece o ve patron girer. Belli değilse ilk giren "işi alan" olur;
+        // sonra sadece o ve patron düzenleyebilir (karar, 12 Aralık)
+        Long gidenId = olcuyeGidenId(siparisId);
+        if (gidenId == null) {
+            isiAlanKontrolu(siparis, calisanId, patron);
+        } else if (!patron && !gidenId.equals(calisanId)) {
+            throw new AccessDeniedException("Bu siparişin ölçüsüne başka bir çalışan gidiyor"); // 403
+        }
+        if (siparis.getOlcuyuAlan() == null || calisanId.equals(gidenId)) {
             siparis.setOlcuyuAlan(calisanService.calisanGetir(calisanId));
         }
 
@@ -207,7 +218,10 @@ public class SiparisServiceImpl implements SiparisService {
         if (!siparis.kalemDegistirilebilir()) {
             throw new IsKuraliException("Bu durumdaki siparişe kalem eklenemez ve kalemi silinemez: " + siparis.getDurum());
         }
-        isiAlanKontrolu(siparis, calisanId, patron);
+        // Ölçüye giden kişi, ölçüyü daha önce başkası girmiş olsa da kalemi değiştirebilir
+        if (!calisanId.equals(olcuyeGidenId(siparisId))) {
+            isiAlanKontrolu(siparis, calisanId, patron);
+        }
         return siparis;
     }
 
@@ -222,12 +236,20 @@ public class SiparisServiceImpl implements SiparisService {
         for (Object[] satir : siparisKalemiRepository.siparisBasinaKalemSayisi(dukkanId)) {
             kalemSayilari.put((Long) satir[0], (Long) satir[1]);
         }
+        List<Siparis> siparisler = siparisRepository.findByDukkanIdOrderByIdDesc(dukkanId);
+        // Şu an beklenen ölçü ya da montaj işleri: siparisId -> iş. Geçmişte kalan işler listeye yazılmaz.
+        Map<Long, SahaIsi> sahaIsleri = new HashMap<>();
+        for (SahaIsi is : sahaIsiRepository.findBySiparisDukkanId(dukkanId)) {
+            if (is.getTur() == is.getSiparis().sahaIsiTuru()) {
+                sahaIsleri.put(is.getSiparis().getId(), is);
+            }
+        }
         // Arama Türkçe kurallarıyla küçük harfe çevrilir ("İ" -> "i", "I" -> "ı"); yoksa "AYŞE" ile "ayşe" eşleşmeyebilir
         String arama = musteriArama == null || musteriArama.isBlank() ? null : musteriArama.trim().toLowerCase(TURKCE);
 
         // Tek dükkanın siparişleri az olduğu için süzme Java'da yapılır (sorgu sade kalır)
         List<SiparisOzetResponse> sonuc = new ArrayList<>();
-        for (Siparis siparis : siparisRepository.findByDukkanIdOrderByIdDesc(dukkanId)) {
+        for (Siparis siparis : siparisler) {
             if (!gorebilir(siparis, patron)) {
                 continue; // Eleman teslim edilmiş siparişi görmez
             }
@@ -245,7 +267,8 @@ public class SiparisServiceImpl implements SiparisService {
                     continue;
                 }
             }
-            sonuc.add(siparisMapper.ozetCevabi(siparis, kalemSayilari.getOrDefault(siparis.getId(), 0L)));
+            sonuc.add(siparisMapper.ozetCevabi(siparis, kalemSayilari.getOrDefault(siparis.getId(), 0L),
+                    sahaIsleri.get(siparis.getId())));
         }
         return sonuc;
     }
@@ -387,6 +410,14 @@ public class SiparisServiceImpl implements SiparisService {
         }
     }
 
+    // Ölçüye gideceği belli olan kişi; kimse almadıysa null
+    private Long olcuyeGidenId(Long siparisId) {
+        return sahaIsiRepository.findBySiparisIdAndTur(siparisId, SahaIsiTuru.OLCU)
+                .map(SahaIsi::getGiden)
+                .map(Calisan::getId)
+                .orElse(null);
+    }
+
     // Kalemin fiyatını verilen ölçülerle hesaplar (Strategy) ve kaleme yazar. Sipariş oluşturma ve ölçü girişi kullanır.
     // Kâr kuralı yoksa kâr 0 sayılır (fiyat = maliyet) ve patron uyarısı eklenir (karar, 12 Aralık).
     private void fiyatHesapla(Long dukkanId, SiparisKalemi kalem, List<OlcuIstegi> olcuIstekleri,
@@ -433,6 +464,7 @@ public class SiparisServiceImpl implements SiparisService {
             olculerKalemBasina.computeIfAbsent(olcu.getKalem().getId(), k -> new ArrayList<>()).add(olcu);
         }
         return siparisMapper.siparisCevabi(siparis, kalemler, olculerKalemBasina,
+                sahaIsiRepository.findBySiparisIdOrderById(siparis.getId()),
                 uyarilariHazirla(kalemler, patronUyarilari, patron), patron);
     }
 

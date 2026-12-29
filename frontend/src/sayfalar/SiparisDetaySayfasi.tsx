@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { dikisTalebiGetir, terziUcreti, type DikisTalebi } from '../api/dikisTalebi.ts'
 import { alanHatalariListesi, hataMesaji } from '../api/istemci.ts'
 import { katalogSecim, tl, type KatalogSecim } from '../api/katalog.ts'
+import { beklenenSahaIsi } from '../api/sahaIsi.ts'
 import {
   bittiMi, durumBilgisi, durumIlerlet, kalemDegisebilir, kalemEkle, kalemSil, olcuDegisebilir, olculeriKaydet,
   siparisGetir, siparisIptal,
@@ -14,6 +15,7 @@ import DikisTalebiKutusu from '../bilesenler/DikisTalebiKutusu.tsx'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import KumasOrnegi from '../bilesenler/KumasOrnegi.tsx'
 import { ornekAdi } from '../bilesenler/kumasGorunumu.ts'
+import SahaIsiKutusu from '../bilesenler/SahaIsiKutusu.tsx'
 import Simge from '../bilesenler/Simge.tsx'
 import { siparisAdimlari } from '../bilesenler/siparisAdimlari.ts'
 import { DurumRozeti } from '../bilesenler/SiparisDurumu.tsx'
@@ -102,9 +104,17 @@ export default function SiparisDetaySayfasi() {
   // Terzinin işi: kumaşlı ürünün dikişi ya da kumaş perdenin tadilatı; stor, jaluzi ve korniş gitmez
   const terziyeGonderilebilir = dikis === null && patron && siparis.durum === 'HAZIRLANIYOR' &&
     siparis.kalemler.some((k) => k.aile === 'KUMASLI' || k.tadilat?.perdeTuru === 'KUMAS')
-  // İşi alan belliyse ölçü ve kalem değişikliğini yalnız o ve patron yapar.
-  const isiBaskasiAldi = !patron && siparis.olcuyuAlanId != null && siparis.olcuyuAlanId !== kullanici?.id
-  const olcuGirebilir = !siparis.tadilat && olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && yetkiVar('OLCU_GIRME_DUZENLEME')
+  // Şu an beklenen ev işi (ölçü ya da montaj) ve varsa kayıtları
+  const beklenenIs = beklenenSahaIsi(siparis.durum)
+  const olcuyeGiden = siparis.sahaIsleri.find((i) => i.tur === 'OLCU')
+  const montajaGiden = siparis.sahaIsleri.find((i) => i.tur === 'MONTAJ')?.gidenAdSoyad
+  // Ölçüyü girebilecek tek kişi (patron dışında): ölçüye giden, o belli değilse ölçüyü ilk giren. Kimse yoksa herkes girebilir.
+  const olcuyuBaskasiAldi = !patron && siparis.olcuyuAlanId != null && siparis.olcuyuAlanId !== kullanici?.id
+  const olcuyeBaskasiGidiyor = !patron && olcuyeGiden?.gidenId != null && olcuyeGiden.gidenId !== kullanici?.id
+  const olcuyeBenGidiyorum = olcuyeGiden?.gidenId != null && olcuyeGiden.gidenId === kullanici?.id
+  const isiBaskasiAldi = olcuyuBaskasiAldi && !olcuyeBenGidiyorum
+  const olcuGirebilir = !siparis.tadilat && olcuDegisebilir(siparis.durum) && !isiBaskasiAldi && !olcuyeBaskasiGidiyor &&
+    yetkiVar('OLCU_GIRME_DUZENLEME')
   const kalemDegistirebilir = kalemDegisebilir(siparis.durum) && !isiBaskasiAldi &&
     yetkiVar(['SIPARIS_OLUSTURMA', 'OLCU_GIRME_DUZENLEME'])
 
@@ -167,6 +177,7 @@ export default function SiparisDetaySayfasi() {
             {siparis.tadilat ? 'Tadilat siparişi' : 'Sipariş'} no {siparis.id}.
             {adres && ` ${adres.baslik ? `${adres.baslik}: ` : ''}${adres.acikAdres}, ${adres.mahalle ? `${adres.mahalle}, ` : ''}${adres.ilce}/${adres.il}.`}
             {siparis.olcuyuAlanAdSoyad && ` Ölçüyü alan: ${siparis.olcuyuAlanAdSoyad}.`}
+            {siparis.durum === 'TESLIM_EDILDI' && montajaGiden && ` Montaja giden: ${montajaGiden}.`}
           </p>
         </div>
         <DurumRozeti durum={siparis.durum} />
@@ -194,6 +205,9 @@ export default function SiparisDetaySayfasi() {
         <p className="bildirim uyari">
           Bu siparişin ölçüsünü {siparis.olcuyuAlanAdSoyad} aldı; değişiklikleri o ya da patron yapabilir.
         </p>
+      )}
+      {!isiBaskasiAldi && olcuyeBaskasiGidiyor && olcuDegisebilir(siparis.durum) && yetkiVar('OLCU_GIRME_DUZENLEME') && (
+        <p className="bildirim uyari">Ölçüye {olcuyeGiden.gidenAdSoyad} gidiyor; ölçüyü o ya da patron girebilir.</p>
       )}
 
       <div className="ozetli-duzen">
@@ -275,6 +289,10 @@ export default function SiparisDetaySayfasi() {
               : <p className="buyuk-tutar">{tl(siparis.tahminiUcret)}</p>}
           </div>
           {maliyet && <MaliyetDagilimi {...maliyet} />}
+          {beklenenIs && (
+            <SahaIsiKutusu siparisId={siparisId} tur={beklenenIs} is={siparis.sahaIsleri.find((i) => i.tur === beklenenIs)}
+              olcuyuBaskasiAldi={beklenenIs === 'OLCU' && olcuyuBaskasiAldi} degisti={yukle} />
+          )}
           {(dikis || terziyeGonderilebilir) && (
             <DikisTalebiKutusu siparisId={siparisId} talep={dikis ?? null} patron={patron}
               ucret={(fiyatlar) => terziUcreti(fiyatlar, siparis)} degisti={yukle} />

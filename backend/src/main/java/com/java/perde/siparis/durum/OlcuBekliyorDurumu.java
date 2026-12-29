@@ -1,5 +1,6 @@
 package com.java.perde.siparis.durum;
 
+import com.java.perde.siparis.enums.SahaIsiTuru;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.enums.TeslimSekli;
 import com.java.perde.uyelik.enums.Yetki;
@@ -20,6 +21,11 @@ public class OlcuBekliyorDurumu implements SiparisDurumu {
     @Override
     public SiparisDurumKodu kod() {
         return SiparisDurumKodu.OLCU_BEKLIYOR;
+    }
+
+    @Override
+    public SahaIsiTuru sahaIsiTuru() {
+        return SahaIsiTuru.OLCU;
     }
 
     @Override

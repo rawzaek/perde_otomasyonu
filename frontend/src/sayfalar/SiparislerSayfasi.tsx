@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
+import { sahaIsiOzeti } from '../api/sahaIsi.ts'
 import { bittiMi, DURUMLAR, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse } from '../api/siparis.ts'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import { KumasSeridi } from '../bilesenler/KumasOrnegi.tsx'
@@ -150,6 +151,8 @@ export default function SiparislerSayfasi() {
             <span>
               <strong>{s.musteriAdSoyad}</strong>
               <small>No {s.id}, {s.tadilat ? `tadilat, ${s.kalemSayisi} perde` : `${s.kalemSayisi} kalem`}</small>
+              {/* Ölçü ya da montaj bekliyorsa kimin ne zaman gideceği */}
+              <small>{sahaIsiOzeti(s.durum, s.sahaIsi)}</small>
             </span>
             <span className="satir-durumu"><DurumIlerlemesi durum={s.durum} /></span>
             <span className="satir-suresi"><BeklemeSuresi durum={s.durum} olusturulmaZamani={s.olusturulmaZamani} /></span>

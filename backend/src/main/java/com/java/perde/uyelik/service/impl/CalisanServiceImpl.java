@@ -11,6 +11,7 @@ import com.java.perde.uyelik.enums.Yetki;
 import com.java.perde.uyelik.repository.CalisanRepository;
 import com.java.perde.uyelik.service.CalisanService;
 import lombok.RequiredArgsConstructor;
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,6 +64,23 @@ public class CalisanServiceImpl implements CalisanService {
     public Calisan calisanGetir(Long calisanId) {
         return calisanRepository.findById(calisanId)
                 .orElseThrow(() -> new KayitBulunamadiException("Çalışan bulunamadı"));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Calisan dukkaninCalisaniniGetir(Long dukkanId, Long calisanId) {
+        // unproxy: LAZY bağlantıdan gelmiş vekil nesnenin asıl sınıfı (Patron/Eleman) görülsün; yoksa instanceof şaşar
+        Calisan calisan = Hibernate.unproxy(calisanGetir(calisanId), Calisan.class);
+        Dukkan dukkan = null;
+        if (calisan instanceof Patron patron) {
+            dukkan = patron.getDukkan();
+        } else if (calisan instanceof Eleman eleman) {
+            dukkan = eleman.getDukkan();
+        }
+        if (dukkan == null || !dukkan.getId().equals(dukkanId)) {
+            throw new KayitBulunamadiException("Çalışan bulunamadı");
+        }
+        return calisan;
     }
 
 }

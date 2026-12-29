@@ -22,7 +22,8 @@ public interface SiparisService {
     SiparisResponse olustur(Long dukkanId, SiparisOlusturRequest istek, boolean maliyetGorunur);
 
     // Kalemin ölçülerini evde alınan ölçülerle değiştirir, fiyatı yeniden hesaplar, siparişin ücretini günceller.
-    // İlk ölçüyü giren çalışan "işi alan" olur; sonraki düzenlemeleri sadece o ve patron yapabilir (başkası 403).
+    // Ölçüye gidecek kişi belliyse sadece o ve patron girebilir. Belli değilse ilk giren "işi alan" olur;
+    // sonraki düzenlemeleri sadece o ve patron yapabilir (başkası 403).
     SiparisResponse olculeriKaydet(Long dukkanId, Long calisanId, boolean patron,
                                    Long siparisId, Long kalemId, OlcuKaydetRequest istek);
 

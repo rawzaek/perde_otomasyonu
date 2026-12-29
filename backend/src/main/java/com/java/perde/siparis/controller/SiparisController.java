@@ -43,7 +43,8 @@ public class SiparisController {
     // (İlerletme ya da iptal yetkisi olan eleman siparişi açamazsa yetkisini kullanamaz.)
     public static final String SIPARIS_GOREBILIR = "hasRole('PATRON') or hasAnyAuthority('YETKI_SIPARIS_GORUNTULEME', "
             + "'YETKI_SIPARIS_OLUSTURMA', 'YETKI_OLCU_GIRME_DUZENLEME', 'YETKI_MUSTERI_FIYAT_ONAYI', "
-            + "'YETKI_URUN_DURUMU_GUNCELLEME', 'YETKI_TESLIM_VE_MONTAJ', 'YETKI_SIPARIS_IPTAL')";
+            + "'YETKI_URUN_DURUMU_GUNCELLEME', 'YETKI_TESLIM_VE_MONTAJ', 'YETKI_SIPARIS_IPTAL', "
+            + "'YETKI_RANDEVU_OLUSTURMA', 'YETKI_IS_USTLENME')";
 
     // GET /api/siparisler -> dükkanın siparişleri, en yeni üstte.
     // İsteğe bağlı: ?durum=OLCU_BEKLIYOR, ?musteri=ayşe (ad-soyad içinde arar), ?teslimEdilenler=true (sadece patron).
@@ -83,7 +84,8 @@ public class SiparisController {
 
     // PUT /api/siparisler/{id}/kalemler/{kalemId}/olculer -> kalemin ölçülerini evde alınanlarla değiştirir,
     // fiyatı yeniden hesaplar. Aynı istek hem ilk giriş hem düzenleme. Patron ya da OLCU_GIRME_DUZENLEME yetkili eleman.
-    // İlk ölçüyü giren "işi alan" olur; başka eleman sonradan düzenlemeye çalışırsa 403. Teslim edilmişse 400.
+    // Ölçüye giden belliyse sadece o (ve patron) girer. Belli değilse ilk giren "işi alan" olur;
+    // başka eleman sonradan düzenlemeye çalışırsa 403. Teslim edilmişse 400.
     @PutMapping("/{id}/kalemler/{kalemId}/olculer")
     @PreAuthorize("hasRole('PATRON') or hasAuthority('YETKI_OLCU_GIRME_DUZENLEME')")
     public ResponseEntity<SiparisResponse> olculeriKaydet(@AuthenticationPrincipal Jwt token,

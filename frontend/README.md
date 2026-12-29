@@ -34,6 +34,7 @@ kullanıldığı için gerekmez.
 | Yeni sipariş (müşteri + adres + kalemler, isteğe bağlı tahmini ölçü) | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `GET /api/musteri`, `GET /api/katalog/secim`, `POST /api/siparisler` |
 | Yeni tadilat (müşterinin perdesine yapılacak işlemler; sipariş onay aşamasından başlar) | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `GET /api/siparisler/tadilat/secenekler`, `POST /api/siparisler/tadilat` |
 | Sipariş detayı (evde ölçü, kalem ekle/sil, durum ilerlet, iptal, dikişi terzilere gönderme) | siparişleri gören | `GET /api/siparisler/{id}`, `PUT .../kalemler/{kalemId}/olculer`, `POST`/`DELETE .../kalemler`, `PUT .../durum/ilerlet`, `PUT .../durum/iptal`, `GET`/`POST`/`DELETE .../dikis-talebi` (gönderme ve geri çekme yalnız patron) |
+| Sipariş detayında ölçüye ve montaja gidiş (randevu, kim gidiyor; listede de yazar) | gören: siparişleri gören; randevu patron ve `RANDEVU_OLUSTURMA`; "Ben gidiyorum" `IS_USTLENME` ve o işin yetkisi; kişi seçme patron | `PUT`/`DELETE /api/siparisler/{id}/saha-isleri/{OLCU\|MONTAJ}/randevu`, `PUT .../ustlen`, `PUT`/`DELETE .../giden` |
 | Kumaş, stor/jaluzi ve korniş fotoğrafı (katalogda ekleme/silme, sipariş formunda görme) | ekleme ve silme patron; görme ayrıca `SIPARIS_OLUSTURMA` ya da `OLCU_GIRME_DUZENLEME` yetkili eleman | `PUT`/`DELETE`/`GET /api/katalog/{kumaslar\|stor-jaluzi-modelleri\|kornis-modelleri}/{id}/gorsel` |
 | Katalog (8 sekme) | patron | `/api/katalog/tedarikciler`, `urun-turleri`, `kumaslar`, `kornis-modelleri`, `stor-jaluzi-modelleri`, `kornis-tipleri`, `dahili-fiyatlar`, `kar-kurallari/{urunTuruId}` |
 | Davet kodu | patron | `POST /api/davet` |
@@ -54,7 +55,8 @@ Menü ve sayfa erişimi backend'deki `@PreAuthorize` kurallarıyla aynıdır; as
   girişte ve sayfa açılışında `GET /api/ben`'den alınır.
 - **Sipariş kuralları backend'deki State sınıflarıyla aynı:** kalem yalnız Talep alındı / Ölçü bekliyor
   durumunda eklenip silinir, son kalem silinemez, müşteri fiyatı onaylayınca ölçü kilitlenir. İlk kesin ölçüyü
-  giren "işi alan" olur; sonra ölçü ve kalemi yalnız o ve patron değiştirir. "Ölçüye gönder" için
+  giren "işi alan" olur; sonra ölçü ve kalemi yalnız o ve patron değiştirir. Ölçüye kimin gideceği belliyse
+  ölçüyü yalnız o kişi ve patron girer. "Ölçüye gönder" için
   `SIPARIS_OLUSTURMA`, "Müşteri onayına gönder" için `OLCU_GIRME_DUZENLEME` (bütün kalemlerin ölçüsü girilmiş
   olmalı), "Müşteri fiyatı onayladı" için `MUSTERI_FIYAT_ONAYI`, "Hazır" için `URUN_DURUMU_GUNCELLEME` (burada
   montaj ya da dükkandan teslim seçilir), teslim için `TESLIM_VE_MONTAJ`, iptal için `SIPARIS_IPTAL` ve bir gerekçe

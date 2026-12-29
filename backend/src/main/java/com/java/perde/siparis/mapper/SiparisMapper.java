@@ -4,6 +4,7 @@ import com.java.perde.katalog.entity.KatalogKalemi;
 import com.java.perde.katalog.enums.StorTuru;
 import com.java.perde.siparis.dto.request.OlcuIstegi;
 import com.java.perde.siparis.dto.response.OlcuResponse;
+import com.java.perde.siparis.dto.response.SahaIsiResponse;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
 import com.java.perde.siparis.dto.response.SiparisKalemiResponse;
 import com.java.perde.siparis.dto.response.SiparisOzetResponse;
@@ -12,6 +13,7 @@ import com.java.perde.siparis.dto.response.TadilatResponse;
 import com.java.perde.siparis.entity.KumasliKalem;
 import com.java.perde.siparis.entity.MekanizmaliKalem;
 import com.java.perde.siparis.entity.Olcu;
+import com.java.perde.siparis.entity.SahaIsi;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.entity.SiparisKalemi;
 import com.java.perde.siparis.entity.TadilatKalemi;
@@ -54,7 +56,7 @@ public class SiparisMapper {
     // maliyetGorunur false ise (eleman) alış, işçilik ve kâr boş döner; satış fiyatı ve ücret görünür.
     // olculerKalemBasina: kalem id -> o kalemin ölçüleri. uyarilar servis tarafından role göre hazırlanmış gelir.
     public SiparisResponse siparisCevabi(Siparis siparis, List<SiparisKalemi> kalemler,
-                                         Map<Long, List<Olcu>> olculerKalemBasina,
+                                         Map<Long, List<Olcu>> olculerKalemBasina, List<SahaIsi> sahaIsleri,
                                          List<String> uyarilar, boolean maliyetGorunur) {
         List<SiparisKalemiResponse> kalemCevaplari = new ArrayList<>();
         for (SiparisKalemi kalem : kalemler) {
@@ -75,6 +77,7 @@ public class SiparisMapper {
                 siparis.getTahminiUcret(),
                 olcuyuAlan == null ? null : olcuyuAlan.getId(),
                 olcuyuAlan == null ? null : olcuyuAlan.getAd() + " " + olcuyuAlan.getSoyad(),
+                sahaIsleri.stream().map(this::sahaIsiCevabi).toList(),
                 kalemCevaplari,
                 uyarilar
         );
@@ -124,7 +127,8 @@ public class SiparisMapper {
     }
 
     // Liste satırı. Müşteri listeleme sorgusunda birlikte yüklenmiş olmalı (ek sorgu olmasın diye).
-    public SiparisOzetResponse ozetCevabi(Siparis siparis, long kalemSayisi) {
+    // sahaIsi: siparişin şu an beklediği işin kaydı, yoksa null.
+    public SiparisOzetResponse ozetCevabi(Siparis siparis, long kalemSayisi, SahaIsi sahaIsi) {
         return new SiparisOzetResponse(
                 siparis.getId(),
                 siparis.getMusteri().getId(),
@@ -133,8 +137,16 @@ public class SiparisMapper {
                 siparis.isTadilat(),
                 siparis.getTahminiUcret(),
                 kalemSayisi,
-                siparis.getOlusturulmaZamani()
+                siparis.getOlusturulmaZamani(),
+                sahaIsi == null ? null : sahaIsiCevabi(sahaIsi)
         );
+    }
+
+    public SahaIsiResponse sahaIsiCevabi(SahaIsi is) {
+        Calisan giden = is.getGiden();
+        return new SahaIsiResponse(is.getTur(), is.getRandevuZamani(),
+                giden == null ? null : giden.getId(),
+                giden == null ? null : giden.getAd() + " " + giden.getSoyad());
     }
 
     public SiparisDurumResponse durumCevabi(Siparis siparis, SiparisDurumKodu oncekiDurum) {

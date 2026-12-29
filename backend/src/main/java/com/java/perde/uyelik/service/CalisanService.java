@@ -14,4 +14,7 @@ public interface CalisanService {
     // Çalışan yoksa "bulunamadı" (404).
     Calisan calisanGetir(Long calisanId);
 
+    // Dükkanın patronu ya da elemanı. Terziyse, başka dükkandaysa ya da yoksa "bulunamadı" (404).
+    Calisan dukkaninCalisaniniGetir(Long dukkanId, Long calisanId);
+
 }

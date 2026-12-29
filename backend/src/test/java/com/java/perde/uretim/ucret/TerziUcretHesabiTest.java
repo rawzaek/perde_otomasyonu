@@ -41,7 +41,7 @@ class TerziUcretHesabiTest {
 
     private static SiparisResponse siparis(boolean tadilat, SiparisKalemiResponse... kalemler) {
         return new SiparisResponse(1L, 1L, "A B", 1L, null, SiparisDurumKodu.HAZIRLANIYOR, tadilat, null, null, null, null,
-                List.of(kalemler), List.of());
+                List.of(), List.of(kalemler), List.of());
     }
 
     @Test

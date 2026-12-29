@@ -1,5 +1,6 @@
 import { apiDelete, apiGet, apiPost, apiPut } from './istemci.ts'
 import type { UrunAilesi } from './katalog.ts'
+import type { SahaIsi } from './sahaIsi.ts'
 import type { TadilatResponse } from './tadilat.ts'
 import type { AdresResponse, Yetki } from './uyelik.ts'
 
@@ -17,7 +18,7 @@ export type StorTuru = 'NORMAL' | 'ZEBRA'
 /** GET /api/siparisler: patron, görüntüleme yetkilisi ve sipariş üzerinde iş yapabilen eleman. */
 export const SIPARIS_GOREN_YETKILER: Yetki[] = [
   'SIPARIS_GORUNTULEME', 'SIPARIS_OLUSTURMA', 'OLCU_GIRME_DUZENLEME', 'MUSTERI_FIYAT_ONAYI',
-  'URUN_DURUMU_GUNCELLEME', 'TESLIM_VE_MONTAJ', 'SIPARIS_IPTAL',
+  'URUN_DURUMU_GUNCELLEME', 'TESLIM_VE_MONTAJ', 'SIPARIS_IPTAL', 'RANDEVU_OLUSTURMA', 'IS_USTLENME',
 ]
 
 // Durumu ilerleten bir düğme; teslimSekli yalnız Hazırlanıyor durumundaki iki düğmede dolu
@@ -102,6 +103,8 @@ export type SiparisResponse = {
   tahminiUcret: number | null
   olcuyuAlanId: number | null
   olcuyuAlanAdSoyad: string | null
+  /** Ölçü ve montaj için randevu ve giden kişi; hiç girilmediyse boş liste. */
+  sahaIsleri: SahaIsi[]
   kalemler: SiparisKalemiResponse[]
   uyarilar: string[]
 }
@@ -115,6 +118,8 @@ export type SiparisOzetResponse = {
   tahminiUcret: number | null
   kalemSayisi: number
   olusturulmaZamani: string
+  /** Şu an beklenen ölçü ya da montaj; hiç girilmediyse null. */
+  sahaIsi: SahaIsi | null
 }
 // Durum ilerletme cevabı: hangi durumdan hangisine geçildi
 export type SiparisDurumResponse = { siparisId: number; oncekiDurum: SiparisDurumKodu; yeniDurum: SiparisDurumKodu }

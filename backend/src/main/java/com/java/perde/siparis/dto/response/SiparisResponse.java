@@ -24,6 +24,7 @@ public record SiparisResponse(
         BigDecimal tahminiUcret,  // Ölçü girildikten sonra ölçü sonrası fiyatı gösterir
         Long olcuyuAlanId,         // Ölçü girilene kadar boş
         String olcuyuAlanAdSoyad,
+        List<SahaIsiResponse> sahaIsleri, // Ölçü ve montaj: ne zaman, kim gidiyor. Hiç girilmediyse boş liste
         List<SiparisKalemiResponse> kalemler,
         List<String> uyarilar
 ) {

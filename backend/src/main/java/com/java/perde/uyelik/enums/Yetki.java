@@ -12,8 +12,8 @@ public enum Yetki {
     ODEME_ALMA,                     // Kapora vb.
     TAKSIT_TAHSILATI,               // Taksit no, tutar, kalan borç
     OLCU_GIRME_DUZENLEME,           // Evde kapora alma dahil
-    RANDEVU_OLUSTURMA,
-    IS_USTLENME,                    // "Ben gidiyorum" + ekip seçme
+    RANDEVU_OLUSTURMA,              // Ölçüye ve montaja ne zaman gidileceği
+    IS_USTLENME,                    // "Ben gidiyorum"; işine göre ölçü ya da montaj yetkisi de gerekir
     URUN_DURUMU_GUNCELLEME,         // Kargo geldi, atölyede hazırlanıyor/hazır
     TESLIM_VE_MONTAJ,               // Teslim etme / montajı tamamlama
     FABRIKA_SIPARISI,               // Fabrika listesini görme ve fabrikaya sipariş verme
