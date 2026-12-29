@@ -32,5 +32,5 @@ public record KatilRequest(
         @Size(min = 8, max = 72, message = "Şifre 8 ile 72 karakter arasında olmalı")
         String sifre
 
-) {
+) implements KayitBilgileri {
 }

@@ -30,4 +30,7 @@ public abstract class Kullanici extends BaseEntity {
     @Column(length = 20, nullable = false)
     private String telefon;
 
+    // Telegram'ın kişiye verdiği sohbet kimliği. Müşteri dahil herkes bağlayabilir; bağlamayanda boştur.
+    private Long telegramSohbetId;
+
 }

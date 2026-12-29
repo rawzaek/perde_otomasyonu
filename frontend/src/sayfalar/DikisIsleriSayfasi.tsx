@@ -79,19 +79,25 @@ export default function DikisIsleriSayfasi() {
       {isler === null && !hata && <p className="soluk">Yükleniyor…</p>}
       {isler !== null && gorunenler.length === 0 && <p className="soluk">{SEKMELER[sekme].bos}</p>}
 
-      <div className="terziler">
+      <div className="is-kartlari">
         {gorunenler.map((is) => (
-          <article key={is.id}>
-            <div className="kalem-basligi">
-              <h2>{is.dukkanAd} {is.tadilat && <span className="rozet durum-montaj_bekliyor">Tadilat</span>}</h2>
-              {is.durum !== 'IPTAL_EDILDI' && is.ucret != null && <strong>{tl(is.ucret)}</strong>}
-            </div>
-            <p className="soluk">
-              Müşteri: {is.musteriAd}. {tarih(is.gonderilmeZamani)} günü gönderildi.
-              {is.tadilat
-                ? ' Müşterinin kendi perdesinde değişiklik yapılacak.'
-                : ` Toplam ${sayi(is.kumasMetresi)} m kumaş${is.birimFiyat == null ? '' : `, metresi ${tl(is.birimFiyat)}`}.`}
-            </p>
+          <article key={is.id} className="is-karti">
+            <header>
+              <div>
+                <h2>{is.dukkanAd}</h2>
+                {is.tadilat && <span className="rozet durum-montaj_bekliyor">Tadilat</span>}
+              </div>
+              {is.durum !== 'IPTAL_EDILDI' && is.ucret != null && (
+                <p className="is-ucreti"><small>Ücretiniz</small><strong>{tl(is.ucret)}</strong></p>
+              )}
+            </header>
+            <dl className="is-bilgileri">
+              <div><dt>Müşteri</dt><dd>{is.musteriAd}</dd></div>
+              <div><dt>Gönderildi</dt><dd>{tarih(is.gonderilmeZamani)}</dd></div>
+              {!is.tadilat && <div><dt>Toplam kumaş</dt><dd>{sayi(is.kumasMetresi)} m</dd></div>}
+              {is.birimFiyat != null && <div><dt>Metresi</dt><dd>{tl(is.birimFiyat)}</dd></div>}
+            </dl>
+            {is.tadilat && <p>Müşterinin kendi perdesinde değişiklik yapılacak.</p>}
             {is.urunler.map((u) => <Urun key={u.id} urun={u} />)}
 
             {is.durum === 'BEKLIYOR' && (is.ucret == null ? (
@@ -121,11 +127,16 @@ export default function DikisIsleriSayfasi() {
 
 // Terzinin yapacağı bir ürün: dikişte kumaş ve cam ölçüleri, tadilatta yapılacak işlemler
 function Urun({ urun }: { urun: DikilecekUrun }) {
-  if (urun.islemler.length > 0) {
-    return (
-      <>
+  const tadilat = urun.islemler.length > 0
+  return (
+    <section className="is-urunu">
+      <div className="kalem-basligi">
         <h3>{urun.odaAdi}</h3>
-        <p className="soluk">{urun.kumasAd}{urun.aciklama && `, ${urun.aciklama}`}</p>
+        {!tadilat && <strong>{sayi(urun.kumasMetresi)} m</strong>}
+      </div>
+      <p>{tadilat ? urun.kumasAd : `${urun.urunTuruAd}, ${urun.kumasAd}`}</p>
+      {urun.aciklama && <p>Not: {urun.aciklama}</p>}
+      {tadilat ? (
         <table className="olcu-tablosu">
           <thead><tr><th>İşlem</th><th>Yeni ölçü</th><th>Adet</th></tr></thead>
           <tbody>
@@ -134,24 +145,20 @@ function Urun({ urun }: { urun: DikilecekUrun }) {
             ))}
           </tbody>
         </table>
-      </>
-    )
-  }
-  return (
-    <>
-      <h3>{urun.odaAdi}</h3>
-      <p className="soluk">{urun.urunTuruAd}, {urun.kumasAd}, {sayi(urun.kumasMetresi)} m</p>
-      <table className="olcu-tablosu">
-        <thead><tr><th>Cam</th><th>En</th><th>Boy</th><th>Pile</th></tr></thead>
-        <tbody>
-          {urun.olculer.map((o) => (
-            <tr key={o.id}>
-              <td>{o.camAciklamasi ?? 'Belirtilmedi'}</td><td>{sayi(o.en)} cm</td><td>{sayi(o.boy)} cm</td><td>{sayi(o.pileOrani)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </>
+      ) : (
+        <table className="olcu-tablosu">
+          <thead><tr><th>Cam</th><th>En</th><th>Boy</th><th>Pile</th></tr></thead>
+          <tbody>
+            {urun.olculer.map((o) => (
+              <tr key={o.id}>
+                <td>{o.camAciklamasi ?? 'Belirtilmedi'}</td>
+                <td>{sayi(o.en)} cm</td><td>{o.boy == null ? '-' : `${sayi(o.boy)} cm`}</td><td>{sayi(o.pileOrani)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   )
 }
 

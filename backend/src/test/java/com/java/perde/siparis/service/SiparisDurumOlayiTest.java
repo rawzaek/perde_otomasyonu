@@ -4,9 +4,11 @@ import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.ortak.exception.KayitBulunamadiException;
 import com.java.perde.siparis.dto.request.DurumIlerletRequest;
 import com.java.perde.siparis.dto.request.SiparisIptalRequest;
+import com.java.perde.siparis.entity.KumasliKalem;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.FabrikaIptaliBekliyor;
 import com.java.perde.siparis.olay.SiparisDurumuDegisti;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
@@ -21,15 +23,20 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -89,6 +96,29 @@ class SiparisDurumOlayiTest {
         verify(olayYayinlayici).publishEvent(yakalanan.capture());
         assertEquals(SiparisDurumKodu.HAZIRLANIYOR, yakalanan.getValue().eskiDurum());
         assertEquals(SiparisDurumKodu.IPTAL_EDILDI, yakalanan.getValue().yeniDurum());
+    }
+
+    @Test
+    void hazirlanirkenIptaldeSadeceFabrikayaVerilenUrunBildirilecekOlur() {
+        kayitliSiparis(SiparisDurumKodu.HAZIRLANIYOR);
+        KumasliKalem verilmis = new KumasliKalem(), verilmemis = new KumasliKalem();
+        verilmis.setFabrikaSiparisZamani(Instant.now());
+        when(siparisKalemiRepository.findBySiparisIdOrderById(SIPARIS)).thenReturn(List.of(verilmis, verilmemis));
+
+        servis.iptalEt(DUKKAN, CALISAN, SIPARIS, new SiparisIptalRequest("Vazgeçti"));
+
+        assertTrue(verilmis.isFabrikaIptaliBekliyor());
+        assertFalse(verilmemis.isFabrikaIptaliBekliyor());
+        verify(olayYayinlayici).publishEvent(new FabrikaIptaliBekliyor(SIPARIS, DUKKAN));
+    }
+
+    @Test
+    void urunFabrikadanGeldiktenSonrakiIptalFabrikayaBildirilmez() {
+        kayitliSiparis(SiparisDurumKodu.MONTAJ_BEKLIYOR);
+
+        servis.iptalEt(DUKKAN, CALISAN, SIPARIS, new SiparisIptalRequest("Vazgeçti"));
+
+        verify(olayYayinlayici, never()).publishEvent(any(FabrikaIptaliBekliyor.class));
     }
 
     @Test

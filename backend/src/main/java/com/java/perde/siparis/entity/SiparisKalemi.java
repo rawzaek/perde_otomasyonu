@@ -13,6 +13,7 @@ import jakarta.persistence.ManyToOne;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -56,6 +57,11 @@ public abstract class SiparisKalemi extends BaseEntity {
 
     @Column
     private Instant fabrikaSiparisZamani; // Tedarikçiye sipariş verildiği an; verilmediyse boş. Bilgi içindir, siparişi durdurmaz
+
+    // Fabrikaya verilmiş ürünün siparişi iptal edilince true olur; dükkan iptali fabrikaya bildirince yine false olur
+    @ColumnDefault("false") // Var olan kalemler bu sütun eklenirken bildirilecek iptali yok sayılır
+    @Column(nullable = false)
+    private boolean fabrikaIptaliBekliyor;
 
     // Kalemin seçilen katalog kaydı (kumaş, stor/jaluzi modeli ya da korniş modeli); alış fiyatı ve adı buradan okunur.
     // Tadilatta katalog kaydı yoktur, null döner.

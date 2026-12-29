@@ -18,4 +18,11 @@ public interface FabrikaListesiService {
     // Kalem bu dükkanın değilse 404; sipariş artık Hazırlanıyor'da değilse ya da ürün zaten istenmişse 400.
     void isaretle(Long dukkanId, Set<Long> kalemIdler, boolean verildi);
 
+    // Fabrikaya verildikten sonra siparişi iptal edilen, iptali fabrikaya henüz bildirilmemiş ürünler (tedarikçiye göre)
+    List<FabrikaListesiResponse> iptaller(Long dukkanId);
+
+    // "İptal fabrikaya bildirildi": kalemler iptal listesinden kalkar. Hepsi ya da hiçbiri.
+    // Kalem bu dükkanın değilse 404; bildirilecek iptali yoksa (ör. başkası bildirdiyse) 400.
+    void iptaliBildirildi(Long dukkanId, Set<Long> kalemIdler);
+
 }

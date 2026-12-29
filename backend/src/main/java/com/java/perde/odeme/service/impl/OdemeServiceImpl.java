@@ -13,6 +13,7 @@ import com.java.perde.odeme.enums.OdemeTuru;
 import com.java.perde.odeme.enums.OdemeYontemi;
 import com.java.perde.odeme.enums.TaksitDurumu;
 import com.java.perde.odeme.mapper.OdemeMapper;
+import com.java.perde.odeme.olay.IbanReddedildi;
 import com.java.perde.odeme.olay.IbanTeyitBekliyor;
 import com.java.perde.odeme.olay.OdemeAlindi;
 import com.java.perde.odeme.repository.OdemeRepository;
@@ -147,6 +148,8 @@ public class OdemeServiceImpl implements OdemeService {
             if (taksit != null) {
                 taksit.setDurum(TaksitDurumu.BEKLIYOR); // Para gelmedi: taksit yeniden ödenebilir
             }
+            olayYayinlayici.publishEvent(new IbanReddedildi(
+                    dukkanId, siparisId, odemeId, odeme.getTutar(), odeme.getAlanCalisan().getId()));
         }
         return odemeMapper.odemeCevabi(odeme);
     }

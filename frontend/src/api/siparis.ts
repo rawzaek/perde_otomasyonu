@@ -90,6 +90,8 @@ export type SiparisKalemiResponse = {
   tadilat: TadilatResponse | null
   /** Tedarikçiye sipariş verildiği an; verilmediyse null. */
   fabrikaSiparisZamani: string | null
+  /** Sipariş iptal edildi ama fabrikaya henüz bildirilmedi. */
+  fabrikaIptaliBekliyor: boolean
 }
 // Siparişin tamamı: başlık, adres, kalemler, ölçüler ve uyarılar
 export type SiparisResponse = {

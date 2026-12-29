@@ -35,11 +35,14 @@ kullanıldığı için gerekmez.
 | Yeni tadilat (müşterinin perdesine yapılacak işlemler; sipariş onay aşamasından başlar) | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `GET /api/siparisler/tadilat/secenekler`, `POST /api/siparisler/tadilat` |
 | Sipariş detayı (evde ölçü, kalem ekle/sil, durum ilerlet, iptal, dikişi terzilere gönderme) | siparişleri gören | `GET /api/siparisler/{id}`, `PUT .../kalemler/{kalemId}/olculer`, `POST`/`DELETE .../kalemler`, `PUT .../durum/ilerlet`, `PUT .../durum/iptal`, `GET`/`POST`/`DELETE .../dikis-talebi` (gönderme ve geri çekme yalnız patron) |
 | Sipariş detayında ölçüye ve montaja gidiş (randevu, kim gidiyor; listede de yazar) | gören: siparişleri gören; randevu patron ve `RANDEVU_OLUSTURMA`; "Ben gidiyorum" `IS_USTLENME` ve o işin yetkisi; kişi seçme patron | `PUT`/`DELETE /api/siparisler/{id}/saha-isleri/{OLCU\|MONTAJ}/randevu`, `PUT .../ustlen`, `PUT`/`DELETE .../giden` |
-| Fabrika listesi (hazırlanan siparişlerin ürünleri tedarikçiye göre; sipariş verildi, geri al) | patron, `FABRIKA_SIPARISI` yetkili eleman | `GET /api/fabrika-listesi?verilenler=`, `PUT /api/fabrika-listesi` |
+| Fabrika listesi (hazırlanan siparişlerin ürünleri tedarikçiye göre; sipariş verildi, geri al; iptal edilen siparişi fabrikaya bildirme) | patron, `FABRIKA_SIPARISI` yetkili eleman | `GET /api/fabrika-listesi?verilenler=`, `PUT /api/fabrika-listesi`, `GET`/`PUT /api/fabrika-listesi/iptaller` |
 | Kumaş, stor/jaluzi ve korniş fotoğrafı (katalogda ekleme/silme, sipariş formunda görme) | ekleme ve silme patron; görme ayrıca `SIPARIS_OLUSTURMA` ya da `OLCU_GIRME_DUZENLEME` yetkili eleman | `PUT`/`DELETE`/`GET /api/katalog/{kumaslar\|stor-jaluzi-modelleri\|kornis-modelleri}/{id}/gorsel` |
 | Katalog (8 sekme) | patron | `/api/katalog/tedarikciler`, `urun-turleri`, `kumaslar`, `kornis-modelleri`, `stor-jaluzi-modelleri`, `kornis-tipleri`, `dahili-fiyatlar`, `kar-kurallari/{urunTuruId}` |
 | Davet kodu | patron | `POST /api/davet` |
 | Müşteriler (çok adresli kayıt + liste/arama, "Sipariş aç") | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `POST /api/musteri`, `GET /api/musteri?ad=` |
+| Bildirim zili ve bildirimler (yalnız kendi bildirimleri, günlere ayrılmış; okundu yapma) | giriş yapan | `GET /api/bildirimler?oncekiId=`, `GET .../okunmamis-sayisi`, `PUT .../{id}/okundu`, `PUT .../okundu` |
+| Sistem hareketleri (dükkanda kim ne yaptı) | patron | `GET /api/sistem-hareketleri?oncekiId=` |
+| Telegram bağlama (müşteriye tek kullanımlık bağlantı; bot açılmadıysa yalnız bilgi gösterir) | patron, `SIPARIS_OLUSTURMA` yetkili eleman | `GET`/`POST`/`DELETE /api/musteri/{id}/telegram` |
 | Çalışanlar (elemanların yetkilerini değiştirme, girişini kapatma/açma) | patron | `GET /api/dukkan/elemanlar`, `PUT .../{id}/yetkiler`, `PUT .../{id}/giris-izni` |
 | Terziler (bağlı terziler ve bu dükkana verdikleri fiyatlar, yalnız görme) | patron | `GET /api/dukkan/terziler` |
 | İşlerim (yeni dikiş ve tadilat işleri, dikilenler, bitenler; kabul et, dikiş bitti) | terzi | `GET /api/terzi/dikis-isleri`, `PUT .../{id}/kabul`, `PUT .../{id}/tamamla` |

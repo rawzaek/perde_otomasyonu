@@ -33,6 +33,14 @@ public interface SiparisKalemiRepository extends JpaRepository<SiparisKalemi, Lo
             order by k.siparis.id, k.id""")
     List<SiparisKalemi> urunKalemleri(@Param("dukkanId") Long dukkanId, @Param("durum") SiparisDurumKodu durum);
 
+    // Siparişi iptal edilmiş ama iptali fabrikaya henüz bildirilmemiş kalemler, eski sipariş önce
+    @EntityGraph(attributePaths = {"siparis", "siparis.musteri", "urunTuru"})
+    @Query("""
+            select k from SiparisKalemi k
+            where k.siparis.dukkan.id = :dukkanId and k.fabrikaIptaliBekliyor = true
+            order by k.siparis.id, k.id""")
+    List<SiparisKalemi> iptaliBildirilecekKalemler(@Param("dukkanId") Long dukkanId);
+
     // Başka dükkanın kalemi listede dönmez
     List<SiparisKalemi> findByIdInAndSiparisDukkanId(Collection<Long> idler, Long dukkanId);
 

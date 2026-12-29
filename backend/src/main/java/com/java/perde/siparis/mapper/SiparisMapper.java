@@ -113,7 +113,8 @@ public class SiparisMapper {
                 kalem.getSatisFiyati(),
                 olculer.stream().map(this::olcuCevabi).toList(),
                 tadilat == null ? null : tadilatCevabi(tadilat),
-                kalem.getFabrikaSiparisZamani()
+                kalem.getFabrikaSiparisZamani(),
+                kalem.isFabrikaIptaliBekliyor()
         );
     }
 

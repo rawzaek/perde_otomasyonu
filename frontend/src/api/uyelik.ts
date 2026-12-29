@@ -59,7 +59,7 @@ export type AdresResponse = AdresRequest & { id: number }
 // Kaydedilen müşteri; gorunenAd: meslek varsa 'Doktor Ayşe', yoksa 'Ayşe Yılmaz'
 export type MusteriResponse = {
   id: number; ad: string; soyad: string; telefon: string; meslek: string | null
-  gorunenAd: string; dukkanId: number; adresler: AdresResponse[]
+  gorunenAd: string; dukkanId: number; adresler: AdresResponse[]; telegramBagli: boolean
 }
 
 // POST /api/giris

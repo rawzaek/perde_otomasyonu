@@ -30,7 +30,8 @@ public record SiparisKalemiResponse(
         BigDecimal satisFiyati,
         List<OlcuResponse> olculer, // Ölçü girilmediyse boş liste
         TadilatResponse tadilat, // Sadece tadilat kaleminde dolu
-        Instant fabrikaSiparisZamani // Tedarikçiye sipariş verildiyse ne zaman
+        Instant fabrikaSiparisZamani, // Tedarikçiye sipariş verildiyse ne zaman
+        boolean fabrikaIptaliBekliyor // Sipariş iptal edildi ama fabrikaya henüz bildirilmedi
 ) {
 
     // Terzinin işi mi: kumaşlı ürünün dikişi ya da kumaş perdenin tadilatı. Stor, jaluzi ve korniş gitmez.

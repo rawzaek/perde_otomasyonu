@@ -14,6 +14,7 @@ public record MusteriResponse(
         String meslek,
         String gorunenAd,
         Long dukkanId,
-        List<AdresResponse> adresler
+        List<AdresResponse> adresler,
+        boolean telegramBagli // Müşteri Telegram'ını bağladı mı (sohbet kimliğinin kendisi dışarı verilmez)
 ) {
 }

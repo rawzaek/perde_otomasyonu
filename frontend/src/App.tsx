@@ -4,6 +4,7 @@ import KorumaliAlan from './bilesenler/KorumaliAlan.tsx'
 import Yerlesim from './bilesenler/Yerlesim.tsx'
 import OturumSaglayici from './oturum/OturumSaglayici.tsx'
 import AnaSayfa from './sayfalar/AnaSayfa.tsx'
+import BildirimlerSayfasi from './sayfalar/BildirimlerSayfasi.tsx'
 import CalisanlarSayfasi from './sayfalar/CalisanlarSayfasi.tsx'
 import DavetKoduSayfasi from './sayfalar/DavetKoduSayfasi.tsx'
 import DikisIsleriSayfasi from './sayfalar/DikisIsleriSayfasi.tsx'
@@ -11,12 +12,14 @@ import DukkanEkleSayfasi from './sayfalar/DukkanEkleSayfasi.tsx'
 import FabrikaListesiSayfasi from './sayfalar/FabrikaListesiSayfasi.tsx'
 import FiyatListemSayfasi from './sayfalar/FiyatListemSayfasi.tsx'
 import GirisSayfasi from './sayfalar/GirisSayfasi.tsx'
+import HareketlerSayfasi from './sayfalar/HareketlerSayfasi.tsx'
 import KatalogSayfasi from './sayfalar/KatalogSayfasi.tsx'
 import KayitSayfasi from './sayfalar/KayitSayfasi.tsx'
 import MusteriSayfasi from './sayfalar/MusteriSayfasi.tsx'
 import SiparisDetaySayfasi from './sayfalar/SiparisDetaySayfasi.tsx'
 import SiparislerSayfasi from './sayfalar/SiparislerSayfasi.tsx'
 import TerzilerSayfasi from './sayfalar/TerzilerSayfasi.tsx'
+import TelegramSayfasi from './sayfalar/TelegramSayfasi.tsx'
 import YeniSiparisSayfasi from './sayfalar/YeniSiparisSayfasi.tsx'
 import YeniTadilatSayfasi from './sayfalar/YeniTadilatSayfasi.tsx'
 
@@ -38,9 +41,12 @@ export default function App() {
             {/* Üst bar ve menülü ortak yerleşim; sayfalar içindeki Outlet'e çizilir */}
             <Route element={<Yerlesim />}>
               <Route index element={<AnaSayfa />} />
+              {/* Herkes kendi bildirimlerini görür */}
+              <Route path="bildirimler" element={<BildirimlerSayfasi />} />
               <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="SIPARIS_OLUSTURMA" />}>
-                {/* Müşteri ekleme ve listeleme */}
+                {/* Müşteri ekleme ve listeleme, müşterinin Telegram'ını bağlama */}
                 <Route path="musteri" element={<MusteriSayfasi />} />
+                <Route path="musteri/:id/telegram" element={<TelegramSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="SIPARIS_OLUSTURMA" />}>
                 {/* Yeni sipariş (siparişler/:id kuralından önce yazılır ki 'yeni' bir id sanılmasın) */}
@@ -62,6 +68,7 @@ export default function App() {
                 <Route path="davet" element={<DavetKoduSayfasi />} />
                 <Route path="calisanlar" element={<CalisanlarSayfasi />} />
                 <Route path="terziler" element={<TerzilerSayfasi />} />
+                <Route path="hareketler" element={<HareketlerSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['TERZI']} />}>
                 {/* Yalnız terzinin ekranları */}

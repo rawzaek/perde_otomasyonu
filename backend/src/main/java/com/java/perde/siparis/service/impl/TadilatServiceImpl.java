@@ -16,6 +16,7 @@ import com.java.perde.siparis.entity.TadilatKalemi;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.enums.TadilatIslemTuru;
 import com.java.perde.siparis.enums.TadilatPerdeTuru;
+import com.java.perde.siparis.olay.SiparisOlusturuldu;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
 import com.java.perde.siparis.service.SiparisService;
@@ -24,6 +25,7 @@ import com.java.perde.siparis.tadilat.TadilatKalemiBuilder;
 import com.java.perde.uyelik.entity.Musteri;
 import com.java.perde.uyelik.service.MusteriService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +43,7 @@ public class TadilatServiceImpl implements TadilatService {
     private final SiparisRepository siparisRepository;
     private final SiparisKalemiRepository siparisKalemiRepository;
     private final SiparisService siparisService;
+    private final ApplicationEventPublisher olayYayinlayici; // Spring'in olay (event) göndericisi
 
     // Diğer modüllerin servisleri
     private final MusteriService musteriService;
@@ -92,6 +95,7 @@ public class TadilatServiceImpl implements TadilatService {
 
         siparisRepository.save(siparis);
         siparisKalemiRepository.saveAll(kalemler);
+        olayYayinlayici.publishEvent(new SiparisOlusturuldu(siparis.getId(), dukkanId, true));
         return siparisService.detay(dukkanId, maliyetGorunur, siparis.getId());
     }
 

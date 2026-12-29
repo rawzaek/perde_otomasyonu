@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  fabrikaListesi, fabrikaSiparisi, gunAy, type FabrikaKalemi, type FabrikaListesi, type FabrikaUrunu,
+  fabrikaIptaliBildirildi, fabrikaIptalleri, fabrikaListesi, fabrikaSiparisi, gunAy,
+  type FabrikaKalemi, type FabrikaListesi, type FabrikaUrunu,
 } from '../api/fabrikaListesi.ts'
 import { hataMesaji } from '../api/istemci.ts'
 import { SIPARIS_GOREN_YETKILER, STOR_ADI } from '../api/siparis.ts'
@@ -31,25 +32,28 @@ export default function FabrikaListesiSayfasi() {
   const siparisGorur = useOturum().yetkiVar(SIPARIS_GOREN_YETKILER)
   // Sekmelerin listeleri [verilecek, verildi]; yüklenene kadar null
   const [listeler, setListeler] = useState<FabrikaListesi[][] | null>(null)
+  // İptali fabrikaya bildirilecek ürünler; Verildi sekmesinin üstünde durur
+  const [iptaller, setIptaller] = useState<FabrikaListesi[]>([])
   const [sekme, setSekme] = useState(0)
   const [mesaj, setMesaj] = useState<string | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [gonderiliyor, setGonderiliyor] = useState(false)
 
   const yukle = useCallback(
-    () => Promise.all([fabrikaListesi(false), fabrikaListesi(true)]).then(setListeler)
+    () => Promise.all([fabrikaListesi(false), fabrikaListesi(true), fabrikaIptalleri()])
+      .then(([verilecek, verildi, iptal]) => { setListeler([verilecek, verildi]); setIptaller(iptal) })
       .catch((e) => setHata(hataMesaji(e, 'Fabrika listesi yüklenemedi.'))),
     [],
   )
   useEffect(() => { yukle() }, [yukle])
 
-  // İşaretler ya da geri alır, sonra iki listeyi de yeniler
-  async function isaretle(kalemIdler: number[], verildi: boolean, basari: string) {
+  // Değişikliği gönderir, sonra listelerin hepsini yeniler
+  async function yap(istek: () => Promise<void>, basari: string) {
     setGonderiliyor(true)
     setMesaj(null)
     setHata(null)
     try {
-      await fabrikaSiparisi(kalemIdler, verildi)
+      await istek()
       setMesaj(basari)
     } catch (e) {
       setHata(hataMesaji(e, 'Değişiklik kaydedilemedi.'))
@@ -59,10 +63,15 @@ export default function FabrikaListesiSayfasi() {
       setGonderiliyor(false)
     }
   }
+  // 'Sipariş verildi' işaretini koyar ya da geri alır
+  const isaretle = (kalemIdler: number[], verildi: boolean, basari: string) =>
+    yap(() => fabrikaSiparisi(kalemIdler, verildi), basari)
   const verildiYap = (urunler: FabrikaUrunu[], ad: string) =>
     isaretle(kalemIdleri(urunler), true, `${ad} için sipariş verildi. Yanlış bastıysanız Verildi sekmesinden geri alın.`)
 
   const gorunenler = listeler?.[sekme]
+  // Sekmede yazan sayı; iptali bildirilecek ürünler de Verildi sekmesinde sayılır
+  const urunSayisi = (liste: FabrikaListesi[] = []) => liste.reduce((toplam, t) => toplam + t.urunler.length, 0)
 
   return (
     <section>
@@ -77,7 +86,7 @@ export default function FabrikaListesiSayfasi() {
         {SEKMELER.map((s, i) => (
           <button key={s.ad} type="button" aria-pressed={i === sekme}
             onClick={() => { setSekme(i); setMesaj(null); setHata(null) }}>
-            {s.ad} ({listeler?.[i].reduce((toplam, t) => toplam + t.urunler.length, 0) ?? 0})
+            {s.ad} ({urunSayisi(listeler?.[i]) + (i === 1 ? urunSayisi(iptaller) : 0)})
           </button>
         ))}
       </div>
@@ -85,7 +94,12 @@ export default function FabrikaListesiSayfasi() {
       {mesaj && <p className="bildirim basari" role="status">{mesaj}</p>}
       <HataKutusu mesaj={hata} />
       {!listeler && !hata && <p className="soluk">Yükleniyor…</p>}
-      {gorunenler?.length === 0 && <p className="soluk">{SEKMELER[sekme].bos}</p>}
+      {sekme === 1 && iptaller.length > 0 && (
+        <IptalUyarilari iptaller={iptaller} gonderiliyor={gonderiliyor}
+          bildirildi={(kalemIdler, tedarikci) =>
+            yap(() => fabrikaIptaliBildirildi(kalemIdler), `Siparişin iptali ${tedarikci} firmasına bildirildi olarak kaydedildi.`)} />
+      )}
+      {gorunenler?.length === 0 && !(sekme === 1 && iptaller.length > 0) && <p className="soluk">{SEKMELER[sekme].bos}</p>}
 
       <div className="terziler">
         {gorunenler?.map((t) => (
@@ -135,6 +149,46 @@ export default function FabrikaListesiSayfasi() {
           </article>
         ))}
       </div>
+    </section>
+  )
+}
+
+// Fabrikaya verildikten sonra iptal edilen siparişler: dükkan tedarikçiyi arayıp haber verince düğmeye basar
+function IptalUyarilari(p: {
+  iptaller: FabrikaListesi[]
+  gonderiliyor: boolean
+  bildirildi: (kalemIdler: number[], tedarikci: string) => void
+}) {
+  // İptal edilmiş siparişi yalnız patron açabilir
+  const patron = useOturum().kullanici?.rol === 'PATRON'
+
+  return (
+    <section className="fabrika-iptalleri" aria-label="Fabrikaya bildirilecek iptaller">
+      <h2>Fabrikaya bildirilecek iptaller</h2>
+      <p>Bu siparişler fabrikaya verildikten sonra iptal edildi. Tedarikçiyi arayıp haber verin, sonra düğmeye basın.</p>
+      {p.iptaller.flatMap((t) => {
+        const satirlar = t.urunler.flatMap((u) => u.kalemler.map((k) => ({ ...k, urunAd: u.ad })))
+        // Aynı siparişin bu tedarikçideki ürünleri tek satırda ve tek düğmeyle
+        return [...new Set(satirlar.map((k) => k.siparisId))].map((siparisId) => {
+          const kalemler = satirlar.filter((k) => k.siparisId === siparisId)
+          return (
+            <div key={`${t.tedarikciId}-${siparisId}`} className="sade-satir">
+              <span>
+                <strong>{t.tedarikciAd}, <a href={`tel:${t.tedarikciTelefon}`}>{t.tedarikciTelefon}</a></strong>
+                {kalemler.map((k) => <small key={k.kalemId}>{k.urunAd}, {k.odaAdi}, {miktar(k)}</small>)}
+                <small>
+                  {kalemler[0].musteriAdSoyad},{' '}
+                  {patron ? <Link to={`/siparisler/${siparisId}`}>No {siparisId}</Link> : `No ${siparisId}`}
+                </small>
+              </span>
+              <button type="button" className="dugme kucuk" disabled={p.gonderiliyor}
+                onClick={() => p.bildirildi(kalemler.map((k) => k.kalemId), t.tedarikciAd)}>
+                İptal fabrikaya bildirildi
+              </button>
+            </div>
+          )
+        })
+      })}
     </section>
   )
 }

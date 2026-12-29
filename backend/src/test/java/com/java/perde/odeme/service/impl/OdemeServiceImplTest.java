@@ -7,6 +7,7 @@ import com.java.perde.odeme.enums.OdemeDurumu;
 import com.java.perde.odeme.enums.OdemeTuru;
 import com.java.perde.odeme.enums.OdemeYontemi;
 import com.java.perde.odeme.mapper.OdemeMapper;
+import com.java.perde.odeme.olay.IbanReddedildi;
 import com.java.perde.odeme.olay.IbanTeyitBekliyor;
 import com.java.perde.odeme.olay.OdemeAlindi;
 import com.java.perde.odeme.repository.OdemeRepository;
@@ -16,6 +17,7 @@ import com.java.perde.ortak.exception.IsKuraliException;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.service.SiparisService;
 import com.java.perde.uyelik.entity.Dukkan;
+import com.java.perde.uyelik.entity.Patron;
 import com.java.perde.uyelik.service.CalisanService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,6 +78,23 @@ class OdemeServiceImplTest {
     void ibanOdemesiTeyitBekler() {
         odemeAl("100", OdemeYontemi.IBAN, OdemeTuru.KAPORA, false);
         verify(olayYayinlayici).publishEvent(isA(IbanTeyitBekliyor.class));
+        verify(olayYayinlayici, never()).publishEvent(isA(OdemeAlindi.class));
+    }
+
+    @Test
+    void reddedilenIbanOlayYayinlar() {
+        Odeme odeme = new Odeme();
+        odeme.setSiparis(new Siparis());
+        odeme.setAlanCalisan(new Patron());
+        odeme.setTutar(new BigDecimal("200.00"));
+        odeme.setDurum(OdemeDurumu.TEYIT_BEKLIYOR);
+        when(odemeRepository.siparisIdBul(7L, 1L)).thenReturn(Optional.of(5L));
+        when(odemeRepository.findById(7L)).thenReturn(Optional.of(odeme));
+
+        servis.teyitEt(1L, 7L, false);
+
+        assertEquals(OdemeDurumu.REDDEDILDI, odeme.getDurum());
+        verify(olayYayinlayici).publishEvent(isA(IbanReddedildi.class));
         verify(olayYayinlayici, never()).publishEvent(isA(OdemeAlindi.class));
     }
 

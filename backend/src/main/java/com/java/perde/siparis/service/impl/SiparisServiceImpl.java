@@ -36,7 +36,9 @@ import com.java.perde.siparis.fiyat.FiyatHesaplayici;
 import com.java.perde.siparis.fiyat.FiyatSonucu;
 import com.java.perde.siparis.fiyat.OlcuGirdisi;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.FabrikaIptaliBekliyor;
 import com.java.perde.siparis.olay.SiparisDurumuDegisti;
+import com.java.perde.siparis.olay.SiparisOlusturuldu;
 import com.java.perde.siparis.repository.OlcuRepository;
 import com.java.perde.siparis.repository.SahaIsiRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
@@ -119,6 +121,7 @@ public class SiparisServiceImpl implements SiparisService {
         siparisRepository.save(siparis);
         siparisKalemiRepository.saveAll(kalemler);
         olcuRepository.saveAll(olculer);
+        olayYayinlayici.publishEvent(new SiparisOlusturuldu(siparis.getId(), dukkanId, false));
 
         return cevapHazirla(siparis, kalemler, patronUyarilari, maliyetGorunur);
     }
@@ -338,7 +341,26 @@ public class SiparisServiceImpl implements SiparisService {
         Siparis siparis = dukkaninSiparisiniKilitle(dukkanId, siparisId);
         SiparisDurumKodu oncekiDurum = siparis.getDurum();
         siparis.iptalEt(istek.gerekce().trim()); // Teslim edilmiş ya da zaten iptalse burada 400 fırlar
-        return durumDegistiDuyur(siparis, siparisId, dukkanId, calisanId, oncekiDurum);
+        SiparisDurumResponse cevap = durumDegistiDuyur(siparis, siparisId, dukkanId, calisanId, oncekiDurum);
+        if (oncekiDurum == SiparisDurumKodu.HAZIRLANIYOR) {
+            fabrikaIptaliniIsaretle(siparisId, dukkanId);
+        }
+        return cevap;
+    }
+
+    // Hazırlanırken iptal edilen siparişin fabrikaya verilmiş ürünlerini "iptali bildirilecek" diye işaretler ve duyurur.
+    // Hazırlanıyor'dan sonraki durumlarda ürün fabrikadan gelmiş sayılır, bildirilecek bir şey kalmaz.
+    private void fabrikaIptaliniIsaretle(Long siparisId, Long dukkanId) {
+        boolean bildirilecekVar = false;
+        for (SiparisKalemi kalem : siparisKalemiRepository.findBySiparisIdOrderById(siparisId)) {
+            if (kalem.getFabrikaSiparisZamani() != null) {
+                kalem.setFabrikaIptaliBekliyor(true);
+                bildirilecekVar = true;
+            }
+        }
+        if (bildirilecekVar) {
+            olayYayinlayici.publishEvent(new FabrikaIptaliBekliyor(siparisId, dukkanId));
+        }
     }
 
     // Durum değişti duyurusu ve cevabı. Dinleyen @TransactionalEventListener kullanırsa kayıt kesinleşince çalışır;

@@ -10,11 +10,13 @@ import com.java.perde.siparis.entity.Olcu;
 import com.java.perde.siparis.entity.SiparisKalemi;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.FabrikaIptaliBildirildi;
 import com.java.perde.siparis.repository.OlcuRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
 import com.java.perde.siparis.service.FabrikaListesiService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,7 @@ import java.math.BigDecimal;
 import java.text.Collator;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,6 +45,7 @@ public class FabrikaListesiServiceImpl implements FabrikaListesiService {
     private final SiparisKalemiRepository kalemRepository;
     private final OlcuRepository olcuRepository;
     private final SiparisMapper siparisMapper;
+    private final ApplicationEventPublisher olayYayinlayici; // Spring'in olay (event) göndericisi
 
     @Override
     @Transactional(readOnly = true)
@@ -49,6 +53,10 @@ public class FabrikaListesiServiceImpl implements FabrikaListesiService {
         List<SiparisKalemi> kalemler = kalemRepository.urunKalemleri(dukkanId, SiparisDurumKodu.HAZIRLANIYOR).stream()
                 .filter(k -> (k.getFabrikaSiparisZamani() != null) == verilenler)
                 .toList();
+        return tedarikciyeGoreGrupla(kalemler);
+    }
+
+    private List<FabrikaListesiResponse> tedarikciyeGoreGrupla(List<SiparisKalemi> kalemler) {
         Map<Long, List<Olcu>> olculer = olcuRepository
                 .findByKalemIdInOrderById(kalemler.stream().map(SiparisKalemi::getId).toList()).stream()
                 .collect(groupingBy(o -> o.getKalem().getId()));
@@ -65,12 +73,7 @@ public class FabrikaListesiServiceImpl implements FabrikaListesiService {
     @Override
     @Transactional
     public void isaretle(Long dukkanId, Set<Long> kalemIdler, boolean verildi) {
-        // Siparişler kilitlenir: aynı anda iki kişi aynı ürünü isteyemez, sipariş bu sırada ilerletilip iptal edilemez
-        siparisRepository.kalemlerinSiparisleriniKilitle(dukkanId, kalemIdler);
-        List<SiparisKalemi> kalemler = kalemRepository.findByIdInAndSiparisDukkanId(kalemIdler, dukkanId);
-        if (kalemler.size() != kalemIdler.size()) {
-            throw new KayitBulunamadiException("Ürün bulunamadı");
-        }
+        List<SiparisKalemi> kalemler = kalemleriKilitle(dukkanId, kalemIdler);
         Instant simdi = Instant.now();
         for (SiparisKalemi kalem : kalemler) {
             String ad = kalem.getOdaAdi() + " / " + kalem.getUrunTuru().getAd();
@@ -83,6 +86,39 @@ public class FabrikaListesiServiceImpl implements FabrikaListesiService {
             }
             kalem.setFabrikaSiparisZamani(verildi ? simdi : null);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<FabrikaListesiResponse> iptaller(Long dukkanId) {
+        return tedarikciyeGoreGrupla(kalemRepository.iptaliBildirilecekKalemler(dukkanId));
+    }
+
+    @Override
+    @Transactional
+    public void iptaliBildirildi(Long dukkanId, Set<Long> kalemIdler) {
+        // Set: aynı siparişin aynı tedarikçideki ürünleri için tek duyuru yapılır
+        Set<FabrikaIptaliBildirildi> olaylar = new LinkedHashSet<>();
+        for (SiparisKalemi kalem : kalemleriKilitle(dukkanId, kalemIdler)) {
+            if (!kalem.isFabrikaIptaliBekliyor()) {
+                throw new IsKuraliException("Bu ürünün bildirilecek iptali yok: " + kalem.getOdaAdi() + " / "
+                        + kalem.getUrunTuru().getAd() + ". Listeyi yenileyin");
+            }
+            kalem.setFabrikaIptaliBekliyor(false);
+            olaylar.add(new FabrikaIptaliBildirildi(kalem.getSiparis().getId(), dukkanId,
+                    kalem.katalogKalemi().getTedarikci().getAd()));
+        }
+        olaylar.forEach(olayYayinlayici::publishEvent);
+    }
+
+    // Siparişler kilitlenir: aynı anda iki kişi aynı ürünü isteyemez, sipariş bu sırada ilerletilip iptal edilemez
+    private List<SiparisKalemi> kalemleriKilitle(Long dukkanId, Set<Long> kalemIdler) {
+        siparisRepository.kalemlerinSiparisleriniKilitle(dukkanId, kalemIdler);
+        List<SiparisKalemi> kalemler = kalemRepository.findByIdInAndSiparisDukkanId(kalemIdler, dukkanId);
+        if (kalemler.size() != kalemIdler.size()) {
+            throw new KayitBulunamadiException("Ürün bulunamadı");
+        }
+        return kalemler;
     }
 
     // Aynı tedarikçinin kalemlerinden cevap; kumaş ve modeller ada göre sıralanır
