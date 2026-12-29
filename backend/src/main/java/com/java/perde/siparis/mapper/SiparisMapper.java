@@ -3,6 +3,7 @@ package com.java.perde.siparis.mapper;
 import com.java.perde.katalog.entity.KatalogKalemi;
 import com.java.perde.katalog.enums.StorTuru;
 import com.java.perde.siparis.dto.request.OlcuIstegi;
+import com.java.perde.siparis.dto.response.FabrikaListesiResponse;
 import com.java.perde.siparis.dto.response.OlcuResponse;
 import com.java.perde.siparis.dto.response.SahaIsiResponse;
 import com.java.perde.siparis.dto.response.SiparisDurumResponse;
@@ -22,6 +23,7 @@ import com.java.perde.siparis.fiyat.FiyatSonucu;
 import com.java.perde.uyelik.dto.response.AdresResponse;
 import com.java.perde.uyelik.entity.Adres;
 import com.java.perde.uyelik.entity.Calisan;
+import com.java.perde.uyelik.entity.Musteri;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -90,11 +92,6 @@ public class SiparisMapper {
     }
 
     private SiparisKalemiResponse kalemCevabi(SiparisKalemi kalem, List<Olcu> olculer, boolean maliyetGorunur) {
-        List<OlcuResponse> olcuCevaplari = new ArrayList<>();
-        for (Olcu olcu : olculer) {
-            olcuCevaplari.add(new OlcuResponse(olcu.getId(), olcu.getEn(), olcu.getBoy(), olcu.getPileOrani(),
-                    olcu.getCamAciklamasi(), olcu.isKesinOlcu()));
-        }
         KatalogKalemi katalogKalemi = kalem.katalogKalemi(); // Alt sınıf kendi kumaşını/modelini verir
         // Kumaş metresi sadece kumaşlı kalemde, stor türü sadece mekanizmalı kalemde vardır
         BigDecimal kumasMetresi = kalem instanceof KumasliKalem ? ((KumasliKalem) kalem).getKumasMetresi() : null;
@@ -114,9 +111,25 @@ public class SiparisMapper {
                 maliyetGorunur ? kalem.getIscilikUcreti() : null,
                 maliyetGorunur ? kalem.getKarTutari() : null,
                 kalem.getSatisFiyati(),
-                olcuCevaplari,
-                tadilat == null ? null : tadilatCevabi(tadilat)
+                olculer.stream().map(this::olcuCevabi).toList(),
+                tadilat == null ? null : tadilatCevabi(tadilat),
+                kalem.getFabrikaSiparisZamani()
         );
+    }
+
+    // Fabrika listesindeki satır: hangi siparişin hangi odası için, ne kadar
+    public FabrikaListesiResponse.Kalem fabrikaKalemiCevabi(SiparisKalemi kalem, List<Olcu> olculer) {
+        Musteri musteri = kalem.getSiparis().getMusteri();
+        return new FabrikaListesiResponse.Kalem(kalem.getId(), kalem.getSiparis().getId(),
+                musteri.getAd() + " " + musteri.getSoyad(), kalem.getOdaAdi(), kalem.getUrunTuru().getAd(),
+                kalem instanceof MekanizmaliKalem mekanizmali ? mekanizmali.getStorTuru() : null,
+                kalem instanceof KumasliKalem kumasli ? kumasli.getKumasMetresi() : null,
+                olculer.stream().map(this::olcuCevabi).toList(), kalem.getFabrikaSiparisZamani());
+    }
+
+    private OlcuResponse olcuCevabi(Olcu olcu) {
+        return new OlcuResponse(olcu.getId(), olcu.getEn(), olcu.getBoy(), olcu.getPileOrani(),
+                olcu.getCamAciklamasi(), olcu.isKesinOlcu());
     }
 
     private TadilatResponse tadilatCevabi(TadilatKalemi kalem) {

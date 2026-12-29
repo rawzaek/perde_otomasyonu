@@ -95,11 +95,18 @@ export default function SiparislerSayfasi() {
     <section>
       <div className="sayfa-basligi">
         <h1>Siparişler</h1>
-        {/* Yeni sipariş ve tadilat düğmeleri yalnız sipariş oluşturabilene görünür */}
-        {yetkiVar('SIPARIS_OLUSTURMA') && (
+        {/* Her düğme yalnız o işi yapabilene görünür */}
+        {yetkiVar(['FABRIKA_SIPARISI', 'SIPARIS_OLUSTURMA']) && (
           <div className="dugmeler">
-            <Link to="/siparisler/tadilat" className="dugme"><Simge ad="cetvel" />Tadilat al</Link>
-            <Link to="/siparisler/yeni" className="dugme ana"><Simge ad="arti" />Yeni sipariş</Link>
+            {yetkiVar('FABRIKA_SIPARISI') && (
+              <Link to="/fabrika" className="dugme"><Simge ad="fabrika" />Fabrika listesi</Link>
+            )}
+            {yetkiVar('SIPARIS_OLUSTURMA') && (
+              <>
+                <Link to="/siparisler/tadilat" className="dugme"><Simge ad="cetvel" />Tadilat al</Link>
+                <Link to="/siparisler/yeni" className="dugme ana"><Simge ad="arti" />Yeni sipariş</Link>
+              </>
+            )}
           </div>
         )}
       </div>

@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 /**
  * Siparişin bir satırı: "şu odadaki şu ürün" (ör. Salon / Tül). Soyut sınıf; ürün ailesine göre alt sınıfları var:
@@ -52,6 +53,9 @@ public abstract class SiparisKalemi extends BaseEntity {
 
     @Column(precision = 12, scale = 2)
     private BigDecimal satisFiyati; // Müşteriye söylenen kalem fiyatı
+
+    @Column
+    private Instant fabrikaSiparisZamani; // Tedarikçiye sipariş verildiği an; verilmediyse boş. Bilgi içindir, siparişi durdurmaz
 
     // Kalemin seçilen katalog kaydı (kumaş, stor/jaluzi modeli ya da korniş modeli); alış fiyatı ve adı buradan okunur.
     // Tadilatta katalog kaydı yoktur, null döner.

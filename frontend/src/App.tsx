@@ -8,6 +8,7 @@ import CalisanlarSayfasi from './sayfalar/CalisanlarSayfasi.tsx'
 import DavetKoduSayfasi from './sayfalar/DavetKoduSayfasi.tsx'
 import DikisIsleriSayfasi from './sayfalar/DikisIsleriSayfasi.tsx'
 import DukkanEkleSayfasi from './sayfalar/DukkanEkleSayfasi.tsx'
+import FabrikaListesiSayfasi from './sayfalar/FabrikaListesiSayfasi.tsx'
 import FiyatListemSayfasi from './sayfalar/FiyatListemSayfasi.tsx'
 import GirisSayfasi from './sayfalar/GirisSayfasi.tsx'
 import KatalogSayfasi from './sayfalar/KatalogSayfasi.tsx'
@@ -50,6 +51,10 @@ export default function App() {
                 {/* Sipariş listesi ve sipariş detayı */}
                 <Route path="siparisler" element={<SiparislerSayfasi />} />
                 <Route path="siparisler/:id" element={<SiparisDetaySayfasi />} />
+              </Route>
+              <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="FABRIKA_SIPARISI" />}>
+                {/* Tedarikçilerden istenecek ürünler */}
+                <Route path="fabrika" element={<FabrikaListesiSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['PATRON']} />}>
                 {/* Yalnız patronun ekranları */}

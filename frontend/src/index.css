@@ -566,6 +566,11 @@ h2 + .siparis-kalemi { margin-top: 8px; }
 .terziler { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; gap: 40px 48px; }
 .terziler article { padding-top: 16px; border-top: 1px solid var(--cizgi); }
 .terziler h3 { margin-top: 14px; }
+/* Fabrika listesindeki tedarikçi kartı: ürünler ve onları bekleyen siparişler */
+.fabrika-karti { display: grid; gap: 22px; }
+.fabrika-karti .kalem-basligi { flex-wrap: wrap; gap: 4px 16px; }
+.fabrika-karti h3 { margin: 0 0 6px; overflow-wrap: anywhere; }
+.fabrika-karti h3 small { color: var(--soluk); font-size: 15px; font-stretch: 100%; font-weight: 400; }
 /* Çalışanlar sayfasındaki eleman kartı */
 .eleman-karti { display: grid; gap: 14px; }
 .eleman-karti .iletisim { display: flex; flex-wrap: wrap; gap: 4px 18px; overflow-wrap: anywhere; }
@@ -630,8 +635,9 @@ h2 + .siparis-kalemi { margin-top: 8px; }
     flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; padding: 0;
     font-size: 13px; letter-spacing: -0.01em; white-space: nowrap;
   }
-  /* Yedi bağlantı telefona sığmaz: davet koduna Çalışanlar ve Terziler sayfalarındaki düğmeyle gidilir */
-  .menu a[href="/davet"] { display: none; }
+  /* Patronun sekiz bağlantısı telefona sığmaz: davet koduna Çalışanlar ve Terziler sayfalarındaki,
+     fabrika listesine Siparişler sayfasındaki düğmeyle gidilir */
+  .menu a[href="/davet"], .menu:has(a[href="/davet"]) a[href="/fabrika"] { display: none; }
   /* Patronun altı bağlantısı dar telefonda da sığsın */
   .menu:has(a:nth-child(6)) a { font-size: clamp(11px, 3.3vw, 14px); }
   .icerik { padding-top: 22px; }
@@ -644,7 +650,7 @@ h2 + .siparis-kalemi { margin-top: 8px; }
   .tema-listesi { right: -80px; }
 
   .sayfa-basligi > .dugmeler { width: 100%; }
-  .sayfa-basligi > .dugmeler .dugme { flex: 1; }
+  .sayfa-basligi > .dugmeler .dugme { flex: 1 1 auto; }
   .arama { width: 100%; }
 
   .kartela { height: 340px; margin-inline: -16px; padding-inline: 16px; }

@@ -36,7 +36,7 @@ class TerziUcretHesabiTest {
     private static SiparisKalemiResponse perde(TadilatPerdeTuru tur, TadilatIslemTuru islem, int adet) {
         return new SiparisKalemiResponse(1L, 1L, "Tadilat", UrunAilesi.TADILAT, null, tur.getAd(), "Salon", null, null,
                 null, null, null, BigDecimal.TEN, List.of(), new TadilatResponse(tur, null,
-                List.of(new TadilatResponse.Islem(1L, islem, islem.getAd(), adet, null, BigDecimal.TEN, BigDecimal.TEN))));
+                List.of(new TadilatResponse.Islem(1L, islem, islem.getAd(), adet, null, BigDecimal.TEN, BigDecimal.TEN))), null);
     }
 
     private static SiparisResponse siparis(boolean tadilat, SiparisKalemiResponse... kalemler) {

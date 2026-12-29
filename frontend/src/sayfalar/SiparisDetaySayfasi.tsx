@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { dikisTalebiGetir, terziUcreti, type DikisTalebi } from '../api/dikisTalebi.ts'
+import { gunAy } from '../api/fabrikaListesi.ts'
 import { alanHatalariListesi, hataMesaji } from '../api/istemci.ts'
 import { katalogSecim, tl, type KatalogSecim } from '../api/katalog.ts'
 import { beklenenSahaIsi } from '../api/sahaIsi.ts'
 import {
   bittiMi, durumBilgisi, durumIlerlet, kalemDegisebilir, kalemEkle, kalemSil, olcuDegisebilir, olculeriKaydet,
-  siparisGetir, siparisIptal,
+  siparisGetir, siparisIptal, STOR_ADI,
   type SiparisDurumResponse, type SiparisKalemiResponse, type SiparisResponse,
 } from '../api/siparis.ts'
 import type { TadilatResponse } from '../api/tadilat.ts'
@@ -25,8 +26,6 @@ import {
 } from '../bilesenler/siparisTaslak.ts'
 import { useOturum } from '../oturum/baglam.ts'
 
-// Stor türünün ekranda görünen adı
-const STOR_ADI = { NORMAL: 'normal stor', ZEBRA: 'zebra stor' } as const
 // Sayıyı Türkçe ondalıkla (virgülle) yazar; boşsa boş metin
 const sayiYaz = (n: number | null) => (n == null ? '' : String(n).replace('.', ','))
 
@@ -225,6 +224,12 @@ export default function SiparisDetaySayfasi() {
                   {k.urunTuruAd}{k.storTuru && ` (${STOR_ADI[k.storTuru]})`}, {k.katalogKalemiAd}
                   {k.kumasMetresi != null && `, ${sayiYaz(k.kumasMetresi)} m kumaş`}
                 </p>
+                {/* Fabrika listesindeki işaret; tadilatta fabrikadan ürün istenmez */}
+                {k.fabrikaSiparisZamani ? (
+                  <p>Fabrikaya {gunAy(k.fabrikaSiparisZamani)} günü sipariş verildi.</p>
+                ) : siparis.durum === 'HAZIRLANIYOR' && !siparis.tadilat && (
+                  <p className="soluk">Fabrikaya henüz sipariş verilmedi.</p>
+                )}
 
                 {/* Ölçü formu açıksa form, değilse ölçü tablosu ve kalemin düğmeleri */}
                 {olcuKalemi === k.id ? (

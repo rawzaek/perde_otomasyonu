@@ -14,6 +14,8 @@ export type SiparisDurumKodu =
 export type TeslimSekli = 'MONTAJ' | 'DUKKANDAN_TESLIM'
 // Stor türü: zebrada kumaş iki kat gider. Jaluzide gönderilmez (null).
 export type StorTuru = 'NORMAL' | 'ZEBRA'
+// Stor türünün ekranda görünen adı
+export const STOR_ADI: Record<StorTuru, string> = { NORMAL: 'normal stor', ZEBRA: 'zebra stor' }
 
 /** GET /api/siparisler: patron, görüntüleme yetkilisi ve sipariş üzerinde iş yapabilen eleman. */
 export const SIPARIS_GOREN_YETKILER: Yetki[] = [
@@ -86,6 +88,8 @@ export type SiparisKalemiResponse = {
   olculer: OlcuResponse[]
   /** Yalnız tadilat kaleminde dolu. */
   tadilat: TadilatResponse | null
+  /** Tedarikçiye sipariş verildiği an; verilmediyse null. */
+  fabrikaSiparisZamani: string | null
 }
 // Siparişin tamamı: başlık, adres, kalemler, ölçüler ve uyarılar
 export type SiparisResponse = {

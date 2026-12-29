@@ -6,6 +6,7 @@ import com.java.perde.katalog.enums.UrunAilesi;
 import com.java.perde.siparis.enums.TadilatPerdeTuru;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -28,7 +29,8 @@ public record SiparisKalemiResponse(
         BigDecimal karTutari,
         BigDecimal satisFiyati,
         List<OlcuResponse> olculer, // Ölçü girilmediyse boş liste
-        TadilatResponse tadilat // Sadece tadilat kaleminde dolu
+        TadilatResponse tadilat, // Sadece tadilat kaleminde dolu
+        Instant fabrikaSiparisZamani // Tedarikçiye sipariş verildiyse ne zaman
 ) {
 
     // Terzinin işi mi: kumaşlı ürünün dikişi ya da kumaş perdenin tadilatı. Stor, jaluzi ve korniş gitmez.

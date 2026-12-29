@@ -2,7 +2,7 @@ import { YETKILER, type Yetki } from '../api/uyelik.ts'
 
 /** Elemana verilecek yetkilerin onay kutuları. Davet kodu üretirken ve Çalışanlar sayfasında kullanılır. */
 export default function YetkiSecimi(p: { baslik: string; secili: Yetki[]; degistir: (yetkiler: Yetki[]) => void }) {
-  // İşaretlenen yetkiyi listeye ekler, işareti kalkanı çıkarır. Listedeki diğerlerine (ekranda görünmeyenler dahil) dokunmaz.
+  // İşaretlenen yetkiyi listeye ekler, işareti kalkanı çıkarır.
   const isaretle = (y: Yetki, acik: boolean) => p.degistir(acik ? [...p.secili, y] : p.secili.filter((x) => x !== y))
 
   return (
