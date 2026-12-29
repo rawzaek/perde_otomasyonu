@@ -454,7 +454,7 @@ button, summary { cursor: pointer; }
 .iki-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 28px 48px; }
 .liste-basligi { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
 
-/* Terzinin ana sayfası: ilk adımlar, dükkan kartları ve fiyat özeti */
+/* Terzinin ana sayfası: yapılacak işler, ilk adımlar ve dükkan kartları */
 .ilk-adimlar { margin-bottom: 30px; padding: 22px; border-radius: var(--kose); background: var(--ton); }
 .ilk-adimlar li { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding-top: 18px; }
 .adim-no {
@@ -463,15 +463,13 @@ button, summary { cursor: pointer; }
 }
 .ilk-adimlar .bitti .adim-no { background: var(--basari-zemin); color: var(--basari); }
 .terzi-panosu { margin-top: 30px; }
-.dukkan-kartlari { display: grid; gap: 8px; }
+.dukkan-kartlari { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 8px 24px; }
 .dukkan-kartlari a {
   display: grid; gap: 4px; padding: 16px 18px; border-radius: var(--kose);
   background: var(--ton); color: var(--yazi); text-decoration: none; transition: filter 0.2s;
 }
 .dukkan-kartlari a:hover { filter: brightness(0.95); }
 .dukkan-adi { display: flex; justify-content: space-between; gap: 10px; font-size: 18px; font-weight: 650; }
-.fiyat-satiri { display: flex; justify-content: space-between; gap: 16px; padding: 13px 0; border-top: 1px solid var(--cizgi); }
-.fiyat-satiri small { color: var(--soluk); font-size: 15px; }
 
 /* Elemanın yetkileri */
 .yetki-bolumu { display: grid; gap: 14px; margin-top: 44px; }
@@ -523,7 +521,9 @@ button, summary { cursor: pointer; }
 h2 + .siparis-kalemi { margin-top: 8px; }
 .siparis-kalemi > .kumas-ornegi { min-height: 168px; }
 .kalem-basligi { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.kalem-basligi strong { font-size: 18px; white-space: nowrap; }
+/* flex: none: uzun oda adı yanındaki metreyi ya da fiyatı sıkıştırıp üstüne bindiremez */
+.kalem-basligi strong { flex: none; font-size: 18px; white-space: nowrap; }
+.kalem-basligi h3 { overflow-wrap: anywhere; }
 .olcu-yok { margin: 10px 0 14px; }
 .olcu-tablosu { width: 100%; margin: 12px 0; border-collapse: collapse; }
 .olcu-tablosu th { color: var(--soluk); font-size: 14px; font-weight: 550; text-align: left; }
@@ -607,6 +607,8 @@ h2 + .siparis-kalemi { margin-top: 8px; }
 
 /* Terzinin işleri: her iş ayrı kart. Üstte dükkan ve ücret, altında bilgiler, sonra dikilecek ürünler */
 .is-kartlari { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); align-items: start; gap: 24px; }
+/* Terzinin İşlerim sayfası: kartlar geniş ekranda da alt alta */
+.is-kartlari.tek-sira { grid-template-columns: minmax(0, 820px); }
 .is-karti { display: grid; gap: 18px; padding: 22px; border-radius: var(--kose); background: var(--ton); }
 .is-karti > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
 .is-karti > header > div { display: grid; justify-items: start; gap: 8px; min-width: 0; }
@@ -623,13 +625,34 @@ h2 + .siparis-kalemi { margin-top: 8px; }
 .is-urunu h3 { font-size: 18px; }
 .is-urunu .olcu-tablosu { margin: 10px 0 0; }
 .is-urunu .olcu-tablosu td { padding-block: 9px; font-weight: 600; }
-/* Fabrika listesindeki tedarikçi kartı: ürünler ve onları bekleyen siparişler */
-.fabrika-karti { display: grid; gap: 22px; }
-.fabrika-karti .kalem-basligi { flex-wrap: wrap; gap: 4px 16px; }
-.fabrika-karti h3 { margin: 0 0 6px; overflow-wrap: anywhere; }
-.fabrika-karti h3 small { color: var(--soluk); font-size: 15px; font-stretch: 100%; font-weight: 400; }
+/* Basılabilen kısa iş kartı: elemanın gideceği ölçü ya da montaj, terzinin ana sayfasındaki işler */
+.is-bolumu { margin-bottom: 36px; }
+.is-bolumu > h2 { margin-bottom: 14px; }
+.is-aciklamasi { margin-bottom: 14px; }
+.siradaki-is { max-width: 620px; margin-bottom: 30px; }
+.saha-karti { color: inherit; text-decoration: none; transition: filter 0.2s; }
+.saha-karti:hover { filter: brightness(0.96); }
+.saha-karti h3 { font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+.saha-karti .rozet { flex: none; }
+.saha-karti .is-bilgileri { padding-bottom: 0; border-bottom: 0; }
+/* Fabrika listesi: tedarikçi başlığı, altında her ürün ayrı kart, kartta her sipariş ayrı satır */
+.tedarikci-bolumu { display: grid; justify-items: start; gap: 14px; max-width: 980px; margin-bottom: 48px; }
+.tedarikci-basligi { display: grid; gap: 4px; overflow-wrap: anywhere; }
+.fabrika-karti { display: grid; width: 100%; padding: 22px; border-radius: var(--kose); background: var(--ton); }
+.fabrika-karti > header { padding-bottom: 16px; }
+.fabrika-karti small, .fabrika-satiri small { display: block; color: var(--soluk); font-size: 15px; overflow-wrap: anywhere; }
+.fabrika-karti > header strong { font-size: 22px; }
+.fabrika-karti > .dugme { justify-self: start; margin-top: 6px; }
+/* Satır: müşteri, oda, miktar ve varsa düğme */
+.fabrika-satiri {
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: start; gap: 8px 24px;
+  padding: 14px 0; border-top: 1px solid var(--cizgi);
+}
+.fabrika-satiri strong { display: block; overflow-wrap: anywhere; }
+.fabrika-satiri > span > span { display: block; }
+.fabrika-satiri > span > span + span { margin-top: 8px; }
 /* Fabrikaya verildikten sonra iptal edilen siparişlerin uyarısı */
-.fabrika-iptalleri { display: grid; gap: 10px; margin-bottom: 34px; padding: 22px; border-radius: var(--kose); background: var(--uyari-zemin); }
+.fabrika-iptalleri { display: grid; gap: 10px; max-width: 980px; margin-bottom: 34px; padding: 22px; border-radius: var(--kose); background: var(--uyari-zemin); }
 .fabrika-iptalleri, .fabrika-iptalleri small { color: var(--uyari); }
 /* Çalışanlar sayfasındaki eleman kartı */
 .eleman-karti { display: grid; gap: 14px; }
@@ -752,8 +775,22 @@ h2 + .siparis-kalemi { margin-top: 8px; }
   .kart-basligi { flex-direction: column; gap: 0; }
   .musteri-satiri { grid-template-columns: 52px minmax(0, 1fr); }
   .musteri-satiri .dugmeler { grid-column: 2; }
+  /* Etiket ve ücret adın altına iner, uzun ad satırın tamamını kullanır */
+  .is-karti { padding: 16px; }
+  .is-karti > header { flex-direction: column; gap: 10px; }
+  .is-ucreti { text-align: left; }
+  .is-urunu { padding: 14px; }
+  /* Uzun cam ya da işlem adı alt satıra iner, sayılar bölünmez */
+  .is-urunu .olcu-tablosu th, .is-urunu .olcu-tablosu td { padding-right: 8px; }
+  .is-urunu .olcu-tablosu td:first-child { overflow-wrap: anywhere; }
+  .is-urunu .olcu-tablosu td:not(:first-child) { white-space: nowrap; }
+  .is-urunu .olcu-tablosu tr > :last-child { padding-right: 0; }
   .bildirim-karti { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .bildirim-karti .dugme { grid-area: auto; justify-self: start; }
+  /* Fabrika satırında bilgiler alt alta */
+  .fabrika-karti, .fabrika-iptalleri { padding: 16px; }
+  .fabrika-satiri { grid-template-columns: minmax(0, 1fr); }
+  .fabrika-satiri .dugme { justify-self: start; }
   /* Telefonda saat ve kişi üstte, yapılan iş ve sipariş altında */
   .hareket-satiri { grid-template-columns: 56px minmax(0, 1fr); gap: 4px 12px; }
   .hareket-satiri p, .hareket-satiri a { grid-column: 2; }

@@ -21,7 +21,7 @@ public class TelegramMesajAdapter implements MesajGonderici {
             return; // Kişi Telegram'ını bağlamamış; bildirimi uygulamada görür
         }
         try {
-            telegramIstemcisi.sendMessage(mesaj.telegramSohbetId(), mesaj.metin());
+            telegramIstemcisi.sendMessage(mesaj.telegramSohbetId(), mesaj.metin(), mesaj.butonlar());
         } catch (RestClientResponseException hata) {
             // Hatanın kendi mesajı yazılmaz: içindeki adreste bot token'ı bulunabilir
             log.warn("Telegram mesajı gönderilemedi, cevap kodu: {}", hata.getStatusCode().value());

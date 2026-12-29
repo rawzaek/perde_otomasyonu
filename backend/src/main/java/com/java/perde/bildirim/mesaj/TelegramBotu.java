@@ -54,4 +54,12 @@ public class TelegramBotu {
         istemci.sendMessage(sohbetId, metin);
     }
 
+    void butonaBasildiginiBildir(String basimId) {
+        istemci.answerCallbackQuery(basimId);
+    }
+
+    void butonlariKaldir(long sohbetId, long mesajId) {
+        istemci.editMessageReplyMarkup(sohbetId, mesajId);
+    }
+
 }

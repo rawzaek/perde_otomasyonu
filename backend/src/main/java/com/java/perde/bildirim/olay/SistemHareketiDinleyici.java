@@ -7,6 +7,7 @@ import com.java.perde.odeme.olay.IbanTeyitBekliyor;
 import com.java.perde.odeme.olay.OdemeAlindi;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.olay.FabrikaIptaliBildirildi;
+import com.java.perde.siparis.olay.MusteriFiyatiReddetti;
 import com.java.perde.siparis.olay.SiparisDurumuDegisti;
 import com.java.perde.siparis.olay.SiparisOlusturuldu;
 import com.java.perde.siparis.service.SiparisService;
@@ -44,8 +45,14 @@ public class SistemHareketiDinleyici {
 
     @TransactionalEventListener
     public void siparisDurumuDegisti(SiparisDurumuDegisti olay) {
-        siparisHareketi(olay.dukkanId(), olay.siparisId(), olay.degistirenCalisanId(), "Sipariş durumu değişti: "
+        String neden = olay.degistirenCalisanId() == null ? "Müşteri fiyatı Telegram'dan onayladı: " : "Sipariş durumu değişti: ";
+        siparisHareketi(olay.dukkanId(), olay.siparisId(), olay.degistirenCalisanId(), neden
                 + OlayMetinleri.durum(olay.eskiDurum()) + " → " + OlayMetinleri.durum(olay.yeniDurum()));
+    }
+
+    @TransactionalEventListener
+    public void musteriFiyatiReddetti(MusteriFiyatiReddetti olay) {
+        siparisHareketi(olay.dukkanId(), olay.siparisId(), null, "Müşteri fiyatı Telegram'dan onaylamadı");
     }
 
     @TransactionalEventListener

@@ -30,10 +30,37 @@ public class TelegramIstemcisi {
 
     // Telegram 200 dışında cevap verirse ya da ulaşılamazsa RestClientException fırlatır
     public void sendMessage(long chatId, String text) {
+        gonder("sendMessage", Map.of("chat_id", chatId, "text", text));
+    }
+
+    // Butonlar mesajın altında yan yana durur; buton yoksa düz mesaj gider
+    public void sendMessage(long chatId, String text, List<BildirimMesaji.Buton> butonlar) {
+        if (butonlar.isEmpty()) {
+            sendMessage(chatId, text);
+            return;
+        }
+        List<Map<String, String>> satir = butonlar.stream()
+                .map(b -> Map.of("text", b.yazi(), "callback_data", b.veri()))
+                .toList();
+        gonder("sendMessage", Map.of("chat_id", chatId, "text", text,
+                "reply_markup", Map.of("inline_keyboard", List.of(satir))));
+    }
+
+    // Butona basıldığını aldığımızı söyler; yoksa Telegram butonda uzun süre "yükleniyor" gösterir
+    void answerCallbackQuery(String callbackQueryId) {
+        gonder("answerCallbackQuery", Map.of("callback_query_id", callbackQueryId));
+    }
+
+    // Yeni buton verilmediği için mesajdaki butonlar kalkar, yazısı durur
+    void editMessageReplyMarkup(long chatId, long messageId) {
+        gonder("editMessageReplyMarkup", Map.of("chat_id", chatId, "message_id", messageId));
+    }
+
+    private void gonder(String metot, Map<String, Object> govde) {
         restClient.post()
-                .uri(adres("sendMessage"))
+                .uri(adres(metot))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("chat_id", chatId, "text", text))
+                .body(govde)
                 .retrieve()
                 .toBodilessEntity();
     }

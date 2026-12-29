@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
-  dikisIslerim, dikisKabulEt, dikisTamamla, type DikilecekUrun, type DikisIsi, type DikisTalebiDurumKodu,
+  dikisIslerim, dikisKabulEt, dikisTamamla, uzerindekiIsler, type DikilecekUrun, type DikisIsi, type DikisTalebiDurumKodu,
 } from '../api/dikisTalebi.ts'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
@@ -24,7 +24,9 @@ const tarih = (zaman: string) => new Date(zaman).toLocaleDateString('tr-TR', { d
 export default function DikisIsleriSayfasi() {
   // Bütün işler; yüklenene kadar null
   const [isler, setIsler] = useState<DikisIsi[] | null>(null)
-  const [sekme, setSekme] = useState(0)
+  // Ana sayfadaki 'Üzerinizdeki işler' doğrudan Aldıklarım sekmesini açar (?sekme=aldiklarim)
+  const [parametreler] = useSearchParams()
+  const [sekme, setSekme] = useState(() => (parametreler.get('sekme') === 'aldiklarim' ? 1 : 0))
   const [mesaj, setMesaj] = useState<string | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [gonderiliyor, setGonderiliyor] = useState(false)
@@ -54,7 +56,8 @@ export default function DikisIsleriSayfasi() {
   }
 
   const sekmedekiler = (i: number) => (isler ?? []).filter((t) => SEKMELER[i].durumlar.includes(t.durum))
-  const gorunenler = sekmedekiler(sekme)
+  // Aldıklarım sekmesinde en eski iş, diğerlerinde en yeni iş başta
+  const gorunenler = sekme === 1 ? uzerindekiIsler(isler ?? []) : sekmedekiler(sekme)
 
   return (
     <section>
@@ -79,7 +82,7 @@ export default function DikisIsleriSayfasi() {
       {isler === null && !hata && <p className="soluk">Yükleniyor…</p>}
       {isler !== null && gorunenler.length === 0 && <p className="soluk">{SEKMELER[sekme].bos}</p>}
 
-      <div className="is-kartlari">
+      <div className="is-kartlari tek-sira">
         {gorunenler.map((is) => (
           <article key={is.id} className="is-karti">
             <header>
@@ -138,21 +141,21 @@ function Urun({ urun }: { urun: DikilecekUrun }) {
       {urun.aciklama && <p>Not: {urun.aciklama}</p>}
       {tadilat ? (
         <table className="olcu-tablosu">
-          <thead><tr><th>İşlem</th><th>Yeni ölçü</th><th>Adet</th></tr></thead>
+          <thead><tr><th>İşlem</th><th>Yeni ölçü (cm)</th><th>Adet</th></tr></thead>
           <tbody>
             {urun.islemler.map((i) => (
-              <tr key={i.id}><td>{i.ad}</td><td>{i.yeniOlcu == null ? '-' : `${sayi(i.yeniOlcu)} cm`}</td><td>{i.adet}</td></tr>
+              <tr key={i.id}><td>{i.ad}</td><td>{sayi(i.yeniOlcu)}</td><td>{i.adet}</td></tr>
             ))}
           </tbody>
         </table>
       ) : (
         <table className="olcu-tablosu">
-          <thead><tr><th>Cam</th><th>En</th><th>Boy</th><th>Pile</th></tr></thead>
+          <thead><tr><th>Cam</th><th>En (cm)</th><th>Boy (cm)</th><th>Pile</th></tr></thead>
           <tbody>
             {urun.olculer.map((o) => (
               <tr key={o.id}>
                 <td>{o.camAciklamasi ?? 'Belirtilmedi'}</td>
-                <td>{sayi(o.en)} cm</td><td>{o.boy == null ? '-' : `${sayi(o.boy)} cm`}</td><td>{sayi(o.pileOrani)}</td>
+                <td>{sayi(o.en)}</td><td>{sayi(o.boy)}</td><td>{sayi(o.pileOrani)}</td>
               </tr>
             ))}
           </tbody>

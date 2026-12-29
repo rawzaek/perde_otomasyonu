@@ -9,9 +9,12 @@ import com.java.perde.odeme.olay.IbanReddedildi;
 import com.java.perde.odeme.olay.IbanTeyitBekliyor;
 import com.java.perde.odeme.olay.OdemeAlindi;
 import com.java.perde.siparis.entity.Siparis;
+import com.java.perde.siparis.enums.SahaIsiTuru;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.olay.FabrikaIptaliBekliyor;
 import com.java.perde.siparis.olay.FabrikaIptaliBildirildi;
+import com.java.perde.siparis.olay.MusteriFiyatiReddetti;
+import com.java.perde.siparis.olay.SahaIsiVerildi;
 import com.java.perde.siparis.olay.SiparisDurumuDegisti;
 import com.java.perde.siparis.olay.SiparisOlusturuldu;
 import com.java.perde.siparis.service.SiparisService;
@@ -101,6 +104,34 @@ class BildirimDinleyiciTest {
     }
 
     @Test
+    void musterininFiyatCevabiIlgililereGider() {
+        siparis.setOlcuyuAlan(eleman);
+
+        dinleyici.siparisDurumuDegisti(durumDegisti(null));
+        dinleyici.musteriFiyatiReddetti(new MusteriFiyatiReddetti(SIPARIS, DUKKAN));
+
+        assertEquals(List.of(patron, ikinciPatron, eleman, patron, ikinciPatron, eleman), alicilar());
+        assertEquals("Müşteri fiyatı Telegram'dan onayladı, 42 numaralı sipariş (Ayşe Yılmaz): Hazırlanıyor",
+                yazilanlar().get(0).getMetin());
+        assertEquals("Müşteri fiyatı onaylamadı, arayın: 42 numaralı sipariş (Ayşe Yılmaz)",
+                yazilanlar().get(3).getMetin());
+    }
+
+    @Test
+    void isVerilenKisiyeGider() {
+        when(calisanService.calisanGetir(3L)).thenReturn(eleman);
+
+        dinleyici.sahaIsiVerildi(new SahaIsiVerildi(SIPARIS, DUKKAN, SahaIsiTuru.OLCU, 3L, Instant.parse("2027-01-03T11:00:00Z")));
+        dinleyici.sahaIsiVerildi(new SahaIsiVerildi(SIPARIS, DUKKAN, SahaIsiTuru.MONTAJ, 3L, null));
+
+        assertEquals(List.of(eleman, eleman), alicilar());
+        assertEquals("Size ölçü işi verildi: 42 numaralı sipariş (Ayşe Yılmaz), randevu 3 Ocak Pazar, saat 14:00",
+                yazilanlar().get(0).getMetin());
+        assertEquals("Size montaj işi verildi: 42 numaralı sipariş (Ayşe Yılmaz), randevu henüz verilmedi",
+                yazilanlar().get(1).getMetin());
+    }
+
+    @Test
     void olcuyuAlanPatronaIkiKezGitmez() {
         siparis.setOlcuyuAlan(ikinciPatron);
 
@@ -131,7 +162,7 @@ class BildirimDinleyiciTest {
         dinleyici.odemeAlindi(new OdemeAlindi(DUKKAN, SIPARIS, 7L, new BigDecimal("1500.50"), OdemeYontemi.NAKIT));
 
         assertEquals(List.of(ikinciPatron), alicilar());
-        assertEquals("1500,5 TL ödeme alındı: 42 numaralı sipariş (Ayşe Yılmaz)", yazilanlar().get(0).getMetin());
+        assertEquals("1.500,5 TL ödeme alındı: 42 numaralı sipariş (Ayşe Yılmaz)", yazilanlar().get(0).getMetin());
     }
 
     @Test

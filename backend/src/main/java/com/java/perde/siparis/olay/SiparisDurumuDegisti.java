@@ -18,7 +18,7 @@ public record SiparisDurumuDegisti(
         Long dukkanId,
         SiparisDurumKodu eskiDurum,
         SiparisDurumKodu yeniDurum,
-        Long degistirenCalisanId,
+        Long degistirenCalisanId, // Müşteri fiyatı Telegram'dan onayladıysa null
         Instant zaman
 ) {
 }

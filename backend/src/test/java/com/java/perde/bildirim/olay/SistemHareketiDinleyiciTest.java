@@ -60,13 +60,22 @@ class SistemHareketiDinleyiciTest {
     }
 
     @Test
+    void musteriOnaylayincaBuYazilir() {
+        dinleyici.siparisDurumuDegisti(new SiparisDurumuDegisti(SIPARIS, DUKKAN, SiparisDurumKodu.ONAY_BEKLIYOR,
+                SiparisDurumKodu.HAZIRLANIYOR, null, Instant.now()));
+
+        verify(hareketService).kaydet(dukkan, null, siparis,
+                "Müşteri fiyatı Telegram'dan onayladı: Onay bekliyor → Hazırlanıyor");
+    }
+
+    @Test
     void odemedeYapanGirisYapanKisidir() {
         Jwt token = Jwt.withTokenValue("t").header("alg", "none").subject("1").build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(token));
 
         dinleyici.odemeAlindi(new OdemeAlindi(DUKKAN, SIPARIS, 7L, new BigDecimal("1000.00"), OdemeYontemi.IBAN));
 
-        verify(hareketService).kaydet(dukkan, 1L, siparis, "1000 TL IBAN ödemesi teyit edildi");
+        verify(hareketService).kaydet(dukkan, 1L, siparis, "1.000 TL IBAN ödemesi teyit edildi");
     }
 
     @Test

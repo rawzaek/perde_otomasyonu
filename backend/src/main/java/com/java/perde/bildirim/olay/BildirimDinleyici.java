@@ -7,6 +7,8 @@ import com.java.perde.odeme.olay.OdemeAlindi;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.olay.FabrikaIptaliBekliyor;
 import com.java.perde.siparis.olay.FabrikaIptaliBildirildi;
+import com.java.perde.siparis.olay.MusteriFiyatiReddetti;
+import com.java.perde.siparis.olay.SahaIsiVerildi;
 import com.java.perde.siparis.olay.SiparisDurumuDegisti;
 import com.java.perde.siparis.olay.SiparisOlusturuldu;
 import com.java.perde.siparis.service.SiparisService;
@@ -55,12 +57,29 @@ public class BildirimDinleyici {
     @TransactionalEventListener
     public void siparisDurumuDegisti(SiparisDurumuDegisti olay) {
         Siparis siparis = siparisService.dukkaninSiparisiniGetir(olay.dukkanId(), olay.siparisId());
-        List<Calisan> ilgililer = new ArrayList<>(calisanService.dukkaninPatronlari(olay.dukkanId()));
-        if (siparis.getOlcuyuAlan() != null) {
-            ilgililer.add(siparis.getOlcuyuAlan());
+        String metin = OlayMetinleri.siparis(siparis) + ": " + OlayMetinleri.durum(olay.yeniDurum());
+        if (olay.degistirenCalisanId() == null) { // Çalışan değil, müşteri değiştirdi
+            metin = "Müşteri fiyatı Telegram'dan onayladı, " + metin;
         }
-        bildirimService.bildir(haric(ilgililer, olay.degistirenCalisanId()), siparis,
-                OlayMetinleri.siparis(siparis) + ": " + OlayMetinleri.durum(olay.yeniDurum()));
+        bildirimService.bildir(haric(ilgililer(olay.dukkanId(), siparis), olay.degistirenCalisanId()), siparis, metin);
+    }
+
+    // Müşteriyle görüşülmesi gerektiği için patronlara ve siparişin ölçüsünü alan çalışana
+    @TransactionalEventListener
+    public void musteriFiyatiReddetti(MusteriFiyatiReddetti olay) {
+        Siparis siparis = siparisService.dukkaninSiparisiniGetir(olay.dukkanId(), olay.siparisId());
+        bildirimService.bildir(ilgililer(olay.dukkanId(), siparis), siparis,
+                "Müşteri fiyatı onaylamadı, arayın: " + OlayMetinleri.siparis(siparis));
+    }
+
+    // Ölçüye ya da montaja gönderilen kişiye; patron kendisini seçtiyse gitmez
+    @TransactionalEventListener
+    public void sahaIsiVerildi(SahaIsiVerildi olay) {
+        Siparis siparis = siparisService.dukkaninSiparisiniGetir(olay.dukkanId(), olay.siparisId());
+        String randevu = olay.randevuZamani() == null
+                ? "randevu henüz verilmedi" : "randevu " + OlayMetinleri.zaman(olay.randevuZamani());
+        bildirimService.bildir(haric(List.of(calisanService.calisanGetir(olay.gidenId())), IslemiYapan.id()), siparis,
+                "Size " + olay.tur().getAd() + " işi verildi: " + OlayMetinleri.siparis(siparis) + ", " + randevu);
     }
 
     // Yapılacak bir iş olduğu için siparişi kendisi iptal eden patrona da gider
@@ -143,6 +162,14 @@ public class BildirimDinleyici {
         Calisan terzi = calisanService.calisanGetir(olay.terziId());
         bildirimService.bildir(calisanService.dukkaninPatronlari(olay.dukkanId()), null,
                 "Terzi " + OlayMetinleri.kisi(terzi) + " dükkanınıza bağlandı");
+    }
+
+    private List<Calisan> ilgililer(Long dukkanId, Siparis siparis) {
+        List<Calisan> ilgililer = new ArrayList<>(calisanService.dukkaninPatronlari(dukkanId));
+        if (siparis.getOlcuyuAlan() != null) {
+            ilgililer.add(siparis.getOlcuyuAlan());
+        }
+        return ilgililer;
     }
 
     private List<Calisan> terziler(List<Long> terziIdler) {

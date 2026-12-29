@@ -12,6 +12,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -48,6 +49,20 @@ class TelegramMesajAdapterTest {
                 .andRespond(withSuccess("{\"ok\": true}", MediaType.APPLICATION_JSON));
 
         gonderici.gonder(MESAJ);
+
+        telegram.verify();
+    }
+
+    @Test
+    void butonlarMesajinAltindaGider() {
+        telegram.expect(requestTo(ADRES)).andExpect(content().json("""
+                {"chat_id": 777, "text": "Fiyat 8.500 TL", "reply_markup": {"inline_keyboard": [[
+                    {"text": "Onaylıyorum", "callback_data": "fiyat:evet:5:42:8500.00"},
+                    {"text": "Onaylamıyorum", "callback_data": "fiyat:hayir:5:42:8500.00"}]]}}"""))
+                .andRespond(withSuccess("{\"ok\": true}", MediaType.APPLICATION_JSON));
+
+        gonderici.gonder(new BildirimMesaji("Ayşe Test", 777L, "Fiyat 8.500 TL",
+                FiyatCevabi.butonlar(5L, 42L, new BigDecimal("8500.00"))));
 
         telegram.verify();
     }

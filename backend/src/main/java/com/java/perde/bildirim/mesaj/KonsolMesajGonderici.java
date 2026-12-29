@@ -8,7 +8,11 @@ public class KonsolMesajGonderici implements MesajGonderici {
 
     @Override
     public void gonder(BildirimMesaji mesaj) {
-        log.info("[Telegram yedeği] {} kişisine: {}", mesaj.aliciAdi(), mesaj.metin());
+        StringBuilder butonlar = new StringBuilder(); // Ör. " [Onaylıyorum] [Onaylamıyorum]"
+        for (BildirimMesaji.Buton buton : mesaj.butonlar()) {
+            butonlar.append(" [").append(buton.yazi()).append("]");
+        }
+        log.info("[Telegram yedeği] {} kişisine: {}{}", mesaj.aliciAdi(), mesaj.metin(), butonlar);
     }
 
 }

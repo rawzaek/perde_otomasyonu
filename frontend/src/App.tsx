@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { EVE_GIDEN_YETKILER } from './api/sahaIsi.ts'
 import { SIPARIS_GOREN_YETKILER } from './api/siparis.ts'
 import KorumaliAlan from './bilesenler/KorumaliAlan.tsx'
 import Yerlesim from './bilesenler/Yerlesim.tsx'
@@ -13,6 +14,7 @@ import FabrikaListesiSayfasi from './sayfalar/FabrikaListesiSayfasi.tsx'
 import FiyatListemSayfasi from './sayfalar/FiyatListemSayfasi.tsx'
 import GirisSayfasi from './sayfalar/GirisSayfasi.tsx'
 import HareketlerSayfasi from './sayfalar/HareketlerSayfasi.tsx'
+import IslerimSayfasi from './sayfalar/IslerimSayfasi.tsx'
 import KatalogSayfasi from './sayfalar/KatalogSayfasi.tsx'
 import KayitSayfasi from './sayfalar/KayitSayfasi.tsx'
 import MusteriSayfasi from './sayfalar/MusteriSayfasi.tsx'
@@ -57,6 +59,10 @@ export default function App() {
                 {/* Sipariş listesi ve sipariş detayı */}
                 <Route path="siparisler" element={<SiparislerSayfasi />} />
                 <Route path="siparisler/:id" element={<SiparisDetaySayfasi />} />
+              </Route>
+              <Route element={<KorumaliAlan roller={['ELEMAN']} yetki={EVE_GIDEN_YETKILER} />}>
+                {/* Elemanın gideceği ölçü ve montajlar */}
+                <Route path="islerim" element={<IslerimSayfasi />} />
               </Route>
               <Route element={<KorumaliAlan roller={['PATRON', 'ELEMAN']} yetki="FABRIKA_SIPARISI" />}>
                 {/* Tedarikçilerden istenecek ürünler */}

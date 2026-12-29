@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { hataMesaji } from '../api/istemci.ts'
 import { tl } from '../api/katalog.ts'
+import { banaVerilenler } from '../api/sahaIsi.ts'
 import {
   bittiMi, DURUMLAR, SIPARIS_GOREN_YETKILER, siparisListele, type SiparisDurumKodu, type SiparisOzetResponse,
 } from '../api/siparis.ts'
 import { ROL_ADI, YETKILER } from '../api/uyelik.ts'
 import HataKutusu from '../bilesenler/HataKutusu.tsx'
 import { KumasSeridi } from '../bilesenler/KumasOrnegi.tsx'
+import SahaIsiKarti from '../bilesenler/SahaIsiKarti.tsx'
 import Simge from '../bilesenler/Simge.tsx'
 import { BeklemeSuresi, DurumRozeti } from '../bilesenler/SiparisDurumu.tsx'
 import SiparisKartelasi from '../bilesenler/SiparisKartelasi.tsx'
@@ -112,6 +114,8 @@ function SiparisPanosu() {
   const kumaslar = useSiparisKumaslari(eskidenYeniye)
 
   const siparisAcar = yetkiVar('SIPARIS_OLUSTURMA')
+  // Elemanın gideceği en yakın ölçü ya da montaj; patronda ve işi olmayanda boş
+  const siradakiIs = kullanici?.rol === 'ELEMAN' ? banaVerilenler(eskidenYeniye, kullanici.id)[0] : undefined
   // Her aşamadaki siparişler, ASAMALAR ile aynı sırada
   const asamadakiler = ASAMALAR.map((a) => eskidenYeniye.filter((s) => s.durum === a.kod))
   const olcuBekleyen = eskidenYeniye.filter((s) => s.durum === 'OLCU_BEKLIYOR').length
@@ -137,6 +141,16 @@ function SiparisPanosu() {
 
       <HataKutusu mesaj={hata} />
       {siparisler === null && !hata && <p className="soluk">Yükleniyor…</p>}
+
+      {siradakiIs && (
+        <section className="siradaki-is">
+          <div className="liste-basligi">
+            <h2>Sıradaki işiniz</h2>
+            <Link to="/islerim">Tüm işlerim</Link>
+          </div>
+          <SahaIsiKarti siparis={siradakiIs} />
+        </section>
+      )}
 
       {siparisler?.length === 0 && (
         <div className="bos-durum">

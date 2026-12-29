@@ -2,6 +2,8 @@ package com.java.perde.bildirim.mesaj;
 
 import com.java.perde.bildirim.service.TelegramBaglantiService;
 import com.java.perde.ortak.exception.IsKuraliException;
+import com.java.perde.siparis.enums.FiyatOnaySonucu;
+import com.java.perde.siparis.service.FiyatOnayiService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -12,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,6 +41,7 @@ class TelegramBaglantiDinleyiciTest {
     private static final String ADRES = "https://api.telegram.org/bot" + TOKEN + "/";
 
     private final TelegramBaglantiService baglantiService = mock(TelegramBaglantiService.class);
+    private final FiyatOnayiService fiyatOnayiService = mock(FiyatOnayiService.class);
     private MockRestServiceServer telegram;
     private TelegramBotu bot;
     private TelegramBaglantiDinleyici dinleyici;
@@ -47,7 +51,7 @@ class TelegramBaglantiDinleyiciTest {
         RestClient.Builder baglanti = RestClient.builder();
         telegram = MockRestServiceServer.bindTo(baglanti).build();
         bot = new TelegramBotu(new TelegramIstemcisi(baglanti, TOKEN));
-        dinleyici = new TelegramBaglantiDinleyici(bot, baglantiService);
+        dinleyici = new TelegramBaglantiDinleyici(bot, baglantiService, fiyatOnayiService);
     }
 
     @Test
@@ -85,6 +89,42 @@ class TelegramBaglantiDinleyiciTest {
     }
 
     @Test
+    void onaylayincaCevapIslenirVeButonlarKalkar() {
+        when(fiyatOnayiService.cevapla(5L, 42L, 777L, new BigDecimal("8500.00"), true)).thenReturn(FiyatOnaySonucu.ONAYLANDI);
+        mesajGelsin(0, butonBasimi("fiyat:evet:5:42:8500.00", "private"));
+        istekBeklensin("answerCallbackQuery", "{\"callback_query_id\": \"b1\"}");
+        istekBeklensin("editMessageReplyMarkup", "{\"chat_id\": 777, \"message_id\": 5}");
+        cevapBeklensin("42 numaralı siparişinizin fiyatını onayladınız. Siparişiniz hazırlanıyor, teşekkür ederiz.");
+
+        dinleyici.mesajlariOku();
+
+        telegram.verify();
+    }
+
+    @Test
+    void cevapKaydedilemezseButonlarKalir() {
+        when(fiyatOnayiService.cevapla(5L, 42L, 777L, new BigDecimal("8500.00"), false))
+                .thenThrow(new IllegalStateException("veritabanı yok"));
+        mesajGelsin(0, butonBasimi("fiyat:hayir:5:42:8500.00", "private"));
+        istekBeklensin("answerCallbackQuery", "{\"callback_query_id\": \"b1\"}");
+        cevapBeklensin("Cevabınız şu an kaydedilemedi. Lütfen butona biraz sonra tekrar basın.");
+
+        dinleyici.mesajlariOku();
+
+        telegram.verify();
+    }
+
+    @Test
+    void taninmayanButonVeGrupIslenmez() {
+        mesajGelsin(0, butonBasimi("fiyat:evet:5:42", "private") + "," + butonBasimi("fiyat:evet:5:42:8500.00", "group"));
+
+        dinleyici.mesajlariOku();
+
+        verifyNoInteractions(fiyatOnayiService);
+        telegram.verify();
+    }
+
+    @Test
     void telegramaUlasilamazsaTekUyariYazilirVeTokenGorunmez(CapturedOutput konsol) {
         telegram.expect(requestTo(okuma(0))).andRespond(withStatus(HttpStatus.BAD_GATEWAY));
         telegram.expect(requestTo(okuma(0))).andRespond(withStatus(HttpStatus.BAD_GATEWAY));
@@ -100,7 +140,7 @@ class TelegramBaglantiDinleyiciTest {
     void botYoksaHicbirSeyYapilmaz() {
         TelegramBotu botYok = new TelegramBotu("");
 
-        new TelegramBaglantiDinleyici(botYok, baglantiService).mesajlariOku();
+        new TelegramBaglantiDinleyici(botYok, baglantiService, fiyatOnayiService).mesajlariOku();
 
         assertFalse(botYok.hazir());
         assertThrows(IsKuraliException.class, botYok::kullaniciAdi);
@@ -124,13 +164,22 @@ class TelegramBaglantiDinleyiciTest {
     }
 
     private void cevapBeklensin(String metin) {
-        telegram.expect(requestTo(ADRES + "sendMessage"))
-                .andExpect(content().json("{\"chat_id\": 777, \"text\": \"" + metin + "\"}"))
+        istekBeklensin("sendMessage", "{\"chat_id\": 777, \"text\": \"" + metin + "\"}");
+    }
+
+    private void istekBeklensin(String metot, String govde) {
+        telegram.expect(requestTo(ADRES + metot))
+                .andExpect(content().json(govde))
                 .andRespond(withSuccess("{\"ok\": true}", MediaType.APPLICATION_JSON));
     }
 
     private static String okuma(long sonrakiId) {
         return ADRES + "getUpdates?timeout=5&offset=" + sonrakiId;
+    }
+
+    private static String butonBasimi(String veri, String sohbetTuru) {
+        return "{\"update_id\": 1, \"callback_query\": {\"id\": \"b1\", \"data\": \"" + veri
+                + "\", \"message\": {\"message_id\": 5, \"chat\": {\"id\": 777, \"type\": \"" + sohbetTuru + "\"}}}}";
     }
 
     private static String mesaj(long id, String yazi, String sohbetTuru) {

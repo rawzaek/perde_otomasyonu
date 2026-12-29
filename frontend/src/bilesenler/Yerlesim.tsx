@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { EVE_GIDEN_YETKILER } from '../api/sahaIsi.ts'
 import { SIPARIS_GOREN_YETKILER } from '../api/siparis.ts'
 import { ROL_ADI, type Rol, type Yetki } from '../api/uyelik.ts'
 import { useOturum } from '../oturum/baglam.ts'
@@ -15,6 +16,7 @@ type MenuOgesi = {
 // Menü yalnız arka uçta karşılığı olan ekranları içerir.
 const menu: MenuOgesi[] = [
   { yol: '/', ad: 'Ana sayfa', simge: 'ev' },
+  { yol: '/islerim', ad: 'İşlerim', simge: 'cetvel', roller: ['ELEMAN'], yetki: EVE_GIDEN_YETKILER },
   { yol: '/siparisler', ad: 'Siparişler', simge: 'fis', roller: ['PATRON', 'ELEMAN'], yetki: SIPARIS_GOREN_YETKILER },
   { yol: '/musteri', ad: 'Müşteriler', simge: 'kisiler', roller: ['PATRON', 'ELEMAN'], yetki: 'SIPARIS_OLUSTURMA' },
   { yol: '/fabrika', ad: 'Fabrika', simge: 'fabrika', roller: ['PATRON', 'ELEMAN'], yetki: 'FABRIKA_SIPARISI' },
