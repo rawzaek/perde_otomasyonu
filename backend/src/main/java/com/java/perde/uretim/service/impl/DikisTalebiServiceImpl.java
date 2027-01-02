@@ -13,8 +13,10 @@ import com.java.perde.uretim.dto.response.DikisTalebiResponse;
 import com.java.perde.uretim.entity.DikisTalebi;
 import com.java.perde.uretim.entity.TerziFiyatListesi;
 import com.java.perde.uretim.mapper.DikisTalebiMapper;
+import com.java.perde.uretim.olay.DikisTalebiGeriCekildi;
 import com.java.perde.uretim.olay.DikisTalebiGonderildi;
 import com.java.perde.uretim.olay.DikisTalebiKabulEdildi;
+import com.java.perde.uretim.olay.DikisTalebiTamamlandi;
 import com.java.perde.uretim.repository.DikisTalebiRepository;
 import com.java.perde.uretim.repository.TerziFiyatListesiRepository;
 import com.java.perde.uretim.service.DikisTalebiService;
@@ -97,9 +99,11 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
     @Transactional
     public void geriCek(Long dukkanId, Long siparisId) {
         siparisService.dukkaninSiparisiniKilitle(dukkanId, siparisId);
-        talepRepository.gecerliTalep(siparisId)
-                .orElseThrow(() -> new KayitBulunamadiException("Dikiş talebi bulunamadı"))
-                .geriCek();
+        DikisTalebi talep = talepRepository.gecerliTalep(siparisId)
+                .orElseThrow(() -> new KayitBulunamadiException("Dikiş talebi bulunamadı"));
+        talep.geriCek(); // Terzi işi aldıysa burada 400 fırlar, olay yayınlanmaz
+        olayYayinlayici.publishEvent(new DikisTalebiGeriCekildi(talep.getId(), siparisId, dukkanId,
+                talep.getTerziler().stream().map(Terzi::getId).toList(), talep.getSiparis().isTadilat()));
     }
 
     @Override
@@ -150,6 +154,8 @@ public class DikisTalebiServiceImpl implements DikisTalebiService {
                 .filter(t -> t.getKabulEden() == null || t.getKabulEden().getId().equals(terziId))
                 .orElseThrow(DikisTalebiServiceImpl::isYok);
         talep.tamamla();
+        olayYayinlayici.publishEvent(new DikisTalebiTamamlandi(
+                talepId, talep.getSiparis().getId(), talep.getSiparis().getDukkan().getId(), terziId));
         return terziCevabi(talep, List.of()); // Ücret kabulde sabitlendi, listeye bakılmaz
     }
 

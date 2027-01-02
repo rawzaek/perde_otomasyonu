@@ -1,5 +1,6 @@
 package com.java.perde.siparis.controller;
 
+import com.java.perde.siparis.dto.request.FabrikaIptaliRequest;
 import com.java.perde.siparis.dto.request.FabrikaSiparisiRequest;
 import com.java.perde.siparis.dto.response.FabrikaListesiResponse;
 import com.java.perde.siparis.service.FabrikaListesiService;
@@ -39,6 +40,20 @@ public class FabrikaListesiController {
     public ResponseEntity<Void> isaretle(@AuthenticationPrincipal Jwt token,
                                          @Valid @RequestBody FabrikaSiparisiRequest istek) {
         fabrikaListesiService.isaretle(dukkanId(token), istek.kalemIdler(), istek.verildi());
+        return ResponseEntity.noContent().build();
+    }
+
+    // GET /api/fabrika-listesi/iptaller -> iptali fabrikaya bildirilecek ürünler, tedarikçiye göre
+    @GetMapping("/iptaller")
+    public ResponseEntity<List<FabrikaListesiResponse>> iptaller(@AuthenticationPrincipal Jwt token) {
+        return ResponseEntity.ok(fabrikaListesiService.iptaller(dukkanId(token)));
+    }
+
+    // PUT /api/fabrika-listesi/iptaller -> { "kalemIdler": [4, 7] } iptali fabrikaya bildirildi, listeden kalkar. 204.
+    @PutMapping("/iptaller")
+    public ResponseEntity<Void> iptaliBildirildi(@AuthenticationPrincipal Jwt token,
+                                                 @Valid @RequestBody FabrikaIptaliRequest istek) {
+        fabrikaListesiService.iptaliBildirildi(dukkanId(token), istek.kalemIdler());
         return ResponseEntity.noContent().build();
     }
 

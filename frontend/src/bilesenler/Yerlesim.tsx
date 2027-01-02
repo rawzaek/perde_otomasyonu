@@ -1,16 +1,22 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { EVE_GIDEN_YETKILER } from '../api/sahaIsi.ts'
 import { SIPARIS_GOREN_YETKILER } from '../api/siparis.ts'
 import { ROL_ADI, type Rol, type Yetki } from '../api/uyelik.ts'
 import { useOturum } from '../oturum/baglam.ts'
 import TemaSecici from '../tema/TemaSecici.tsx'
+import BildirimZili from './BildirimZili.tsx'
 import Simge, { type SimgeAdi } from './Simge.tsx'
 
-// Menüdeki bir bağlantı: hangi rol görür, hangi yetki gerekir (liste verilirse biri yeter)
-type MenuOgesi = { yol: string; ad: string; simge: SimgeAdi; roller?: Rol[]; yetki?: Yetki | Yetki[] }
+// Menüdeki bir bağlantı: hangi rol görür, hangi yetki gerekir (liste verilirse biri yeter).
+// telefondaGizli: alt menüye sığmaz, telefonda bildirimler sayfasından açılır.
+type MenuOgesi = {
+  yol: string; ad: string; simge: SimgeAdi; roller?: Rol[]; yetki?: Yetki | Yetki[]; telefondaGizli?: boolean
+}
 
 // Menü yalnız arka uçta karşılığı olan ekranları içerir.
 const menu: MenuOgesi[] = [
   { yol: '/', ad: 'Ana sayfa', simge: 'ev' },
+  { yol: '/islerim', ad: 'İşlerim', simge: 'cetvel', roller: ['ELEMAN'], yetki: EVE_GIDEN_YETKILER },
   { yol: '/siparisler', ad: 'Siparişler', simge: 'fis', roller: ['PATRON', 'ELEMAN'], yetki: SIPARIS_GOREN_YETKILER },
   { yol: '/musteri', ad: 'Müşteriler', simge: 'kisiler', roller: ['PATRON', 'ELEMAN'], yetki: 'SIPARIS_OLUSTURMA' },
   { yol: '/fabrika', ad: 'Fabrika', simge: 'fabrika', roller: ['PATRON', 'ELEMAN'], yetki: 'FABRIKA_SIPARISI' },
@@ -18,6 +24,7 @@ const menu: MenuOgesi[] = [
   { yol: '/calisanlar', ad: 'Çalışanlar', simge: 'kimlik', roller: ['PATRON'] },
   { yol: '/terziler', ad: 'Terziler', simge: 'cetvel', roller: ['PATRON'] },
   { yol: '/davet', ad: 'Davet kodu', simge: 'bilet', roller: ['PATRON'] },
+  { yol: '/hareketler', ad: 'Hareketler', simge: 'gecmis', roller: ['PATRON'], telefondaGizli: true },
   { yol: '/dikis-isleri', ad: 'İşlerim', simge: 'cetvel', roller: ['TERZI'] },
   { yol: '/fiyat-listem', ad: 'Fiyat listem', simge: 'fis', roller: ['TERZI'] },
   { yol: '/dukkan-ekle', ad: 'Dükkan ekle', simge: 'dukkan', roller: ['TERZI'] },
@@ -43,7 +50,8 @@ export default function Yerlesim() {
         <nav className="menu" aria-label="Menü">
           {/* NavLink açık sayfanın bağlantısını işaretler; end: ana sayfa yalnız '/' adresinde seçili görünsün */}
           {gorunenMenu.map((m) => (
-            <NavLink key={m.yol} to={m.yol} end={m.yol === '/'}>
+            <NavLink key={m.yol} to={m.yol} end={m.yol === '/'}
+              className={({ isActive }) => `${isActive ? 'active' : ''} ${m.telefondaGizli ? 'telefonda-gizli' : ''}`}>
               <Simge ad={m.simge} />
               {m.ad}
             </NavLink>
@@ -60,7 +68,10 @@ export default function Yerlesim() {
         </div>
       </header>
       <main className="icerik">
-        <TemaSecici />
+        <div className="ust-araclar">
+          <BildirimZili />
+          <TemaSecici />
+        </div>
         {/* Seçilen sayfa buraya çizilir */}
         <Outlet />
       </main>

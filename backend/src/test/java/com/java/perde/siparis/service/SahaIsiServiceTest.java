@@ -9,6 +9,8 @@ import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.enums.SahaIsiTuru;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.RandevuVerildi;
+import com.java.perde.siparis.olay.SahaIsiVerildi;
 import com.java.perde.siparis.repository.SahaIsiRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
@@ -20,6 +22,7 @@ import com.java.perde.uyelik.enums.Yetki;
 import com.java.perde.uyelik.service.CalisanService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -33,6 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /** Ölçüye ve montaja kimin gideceği kuralları. Veritabanı gerekmez: repository ve diğer servisler sahte (mock) nesnelerdir. */
@@ -47,8 +52,9 @@ class SahaIsiServiceTest {
     private final SahaIsiRepository isler = mock(SahaIsiRepository.class);
     private final SiparisService siparisService = mock(SiparisService.class);
     private final CalisanService calisanService = mock(CalisanService.class);
+    private final ApplicationEventPublisher yayinlayici = mock(ApplicationEventPublisher.class);
     private final SahaIsiServiceImpl servis =
-            new SahaIsiServiceImpl(isler, siparisService, calisanService, new SiparisMapper());
+            new SahaIsiServiceImpl(isler, siparisService, calisanService, new SiparisMapper(), yayinlayici);
 
     private final Siparis siparis = new Siparis();
     private final Eleman ahmet = eleman(AHMET, "Ahmet", Yetki.OLCU_GIRME_DUZENLEME);
@@ -136,12 +142,36 @@ class SahaIsiServiceTest {
     }
 
     @Test
+    void randevuYalnizDegisinceDuyurulur() {
+        Instant yarin = Instant.now().plusSeconds(86400);
+        Instant ertesiGun = yarin.plusSeconds(86400);
+        servis.randevuVer(DUKKAN, SIPARIS, SahaIsiTuru.OLCU, yarin);
+        servis.randevuVer(DUKKAN, SIPARIS, SahaIsiTuru.OLCU, yarin); // Aynı zaman yeniden kaydedildi
+        servis.randevuVer(DUKKAN, SIPARIS, SahaIsiTuru.OLCU, ertesiGun);
+        servis.randevuVer(DUKKAN, SIPARIS, SahaIsiTuru.OLCU, null);
+
+        verify(yayinlayici).publishEvent((Object) new RandevuVerildi(SIPARIS, DUKKAN, SahaIsiTuru.OLCU, yarin, false));
+        verify(yayinlayici).publishEvent((Object) new RandevuVerildi(SIPARIS, DUKKAN, SahaIsiTuru.OLCU, ertesiGun, true));
+        verifyNoMoreInteractions(yayinlayici);
+    }
+
+    @Test
+    void isYalnizPatronBaskasiniSecinceDuyurulur() {
+        servis.ustlen(DUKKAN, AHMET, SIPARIS, SahaIsiTuru.OLCU); // Kendisi aldı, haber gerekmez
+        servis.gideniSec(DUKKAN, SIPARIS, SahaIsiTuru.OLCU, AHMET);
+        servis.gideniSec(DUKKAN, SIPARIS, SahaIsiTuru.OLCU, MERVE);
+
+        verify(yayinlayici).publishEvent((Object) new SahaIsiVerildi(SIPARIS, DUKKAN, SahaIsiTuru.OLCU, MERVE, null));
+        verifyNoMoreInteractions(yayinlayici);
+    }
+
+    @Test
     void gidenBelliyseBaskaElemanOlcuGiremez() {
         SiparisRepository siparisler = mock(SiparisRepository.class);
         SiparisKalemiRepository kalemler = mock(SiparisKalemiRepository.class);
         SiparisServiceImpl siparisServisi = new SiparisServiceImpl(siparisler, kalemler, null, isler, new SiparisMapper(),
                 null, null, null, calisanService, null, null, null, List.of());
-        when(siparisler.findByIdAndDukkanId(SIPARIS, DUKKAN)).thenReturn(Optional.of(siparis));
+        when(siparisler.findKilitliByIdAndDukkanId(SIPARIS, DUKKAN)).thenReturn(Optional.of(siparis));
         when(kalemler.findByIdAndSiparisId(1L, SIPARIS)).thenReturn(Optional.of(new KumasliKalem()));
         servis.ustlen(DUKKAN, AHMET, SIPARIS, SahaIsiTuru.OLCU);
 

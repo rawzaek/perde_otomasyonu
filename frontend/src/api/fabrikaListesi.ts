@@ -39,3 +39,7 @@ export const fabrikaListesi = (verilenler: boolean) => apiGet<FabrikaListesi[]>(
 // Seçilen kalemleri 'sipariş verildi' diye işaretler ya da işareti geri alır
 export const fabrikaSiparisi = (kalemIdler: number[], verildi: boolean) =>
   apiPut<void>('/fabrika-listesi', { kalemIdler, verildi })
+// Fabrikaya verildikten sonra siparişi iptal edilen, iptali fabrikaya henüz bildirilmemiş ürünler
+export const fabrikaIptalleri = () => apiGet<FabrikaListesi[]>('/fabrika-listesi/iptaller')
+// 'İptal fabrikaya bildirildi': kalemler iptal listesinden kalkar
+export const fabrikaIptaliBildirildi = (kalemIdler: number[]) => apiPut<void>('/fabrika-listesi/iptaller', { kalemIdler })

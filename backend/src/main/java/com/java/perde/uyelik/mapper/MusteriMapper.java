@@ -57,7 +57,8 @@ public class MusteriMapper {
                 musteri.getMeslek(),
                 gorunenAd(musteri),
                 dukkanId,
-                adresCevaplari
+                adresCevaplari,
+                musteri.getTelegramSohbetId() != null
         );
     }
 

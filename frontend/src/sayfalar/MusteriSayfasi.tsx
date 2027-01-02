@@ -210,10 +210,17 @@ export default function MusteriSayfasi() {
                 <strong>{m.gorunenAd}</strong>
                 <small>{m.telefon}, {m.adresler.map(adresOzeti).join('; ')}{siparisNotu(m.id)}</small>
               </span>
-              <Link to={`/siparisler/yeni?musteri=${m.id}`} className="dugme kucuk"
-                aria-label={`${m.gorunenAd} için sipariş aç`}>
-                Sipariş aç
-              </Link>
+              <div className="dugmeler">
+                <Link to={`/musteri/${m.id}/telegram`} className="dugme kucuk"
+                  aria-label={`${m.gorunenAd}: Telegram ${m.telegramBagli ? 'bağlı' : 'bağla'}`}>
+                  <Simge ad={m.telegramBagli ? 'onay' : 'gonder'} />
+                  {m.telegramBagli ? 'Telegram bağlı' : 'Telegram bağla'}
+                </Link>
+                <Link to={`/siparisler/yeni?musteri=${m.id}`} className="dugme kucuk"
+                  aria-label={`${m.gorunenAd} için sipariş aç`}>
+                  Sipariş aç
+                </Link>
+              </div>
             </li>
           ))}
         </ul>

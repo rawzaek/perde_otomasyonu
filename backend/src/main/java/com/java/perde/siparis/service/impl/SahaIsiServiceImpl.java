@@ -6,6 +6,8 @@ import com.java.perde.siparis.entity.SahaIsi;
 import com.java.perde.siparis.entity.Siparis;
 import com.java.perde.siparis.enums.SahaIsiTuru;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.RandevuVerildi;
+import com.java.perde.siparis.olay.SahaIsiVerildi;
 import com.java.perde.siparis.repository.SahaIsiRepository;
 import com.java.perde.siparis.service.SahaIsiService;
 import com.java.perde.siparis.service.SiparisService;
@@ -13,6 +15,7 @@ import com.java.perde.uyelik.entity.Calisan;
 import com.java.perde.uyelik.entity.Eleman;
 import com.java.perde.uyelik.service.CalisanService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,12 +31,17 @@ public class SahaIsiServiceImpl implements SahaIsiService {
     private final SiparisService siparisService;
     private final CalisanService calisanService;
     private final SiparisMapper siparisMapper;
+    private final ApplicationEventPublisher olayYayinlayici;
 
     @Override
     @Transactional
     public SahaIsiResponse randevuVer(Long dukkanId, Long siparisId, SahaIsiTuru tur, Instant zaman) {
         SahaIsi is = isiKilitle(dukkanId, siparisId, tur);
+        Instant onceki = is.getRandevuZamani();
         is.setRandevuZamani(zaman);
+        if (zaman != null && !zaman.equals(onceki)) {
+            olayYayinlayici.publishEvent(new RandevuVerildi(siparisId, dukkanId, tur, zaman, onceki != null));
+        }
         return siparisMapper.sahaIsiCevabi(is);
     }
 
@@ -54,7 +62,11 @@ public class SahaIsiServiceImpl implements SahaIsiService {
     @Transactional
     public SahaIsiResponse gideniSec(Long dukkanId, Long siparisId, SahaIsiTuru tur, Long calisanId) {
         SahaIsi is = isiKilitle(dukkanId, siparisId, tur);
+        Calisan onceki = is.getGiden();
         is.setGiden(gidebilecekCalisan(dukkanId, calisanId, tur));
+        if (onceki == null || !onceki.getId().equals(calisanId)) { // Aynı kişi yeniden seçilirse tekrar haber verilmez
+            olayYayinlayici.publishEvent(new SahaIsiVerildi(siparisId, dukkanId, tur, calisanId, is.getRandevuZamani()));
+        }
         return siparisMapper.sahaIsiCevabi(is);
     }
 

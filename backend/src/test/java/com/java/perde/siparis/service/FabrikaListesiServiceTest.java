@@ -17,6 +17,7 @@ import com.java.perde.siparis.entity.SiparisKalemi;
 import com.java.perde.siparis.entity.TadilatKalemi;
 import com.java.perde.siparis.enums.SiparisDurumKodu;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.FabrikaIptaliBildirildi;
 import com.java.perde.siparis.repository.OlcuRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
 import com.java.perde.siparis.repository.SiparisRepository;
@@ -24,6 +25,7 @@ import com.java.perde.siparis.service.impl.FabrikaListesiServiceImpl;
 import com.java.perde.uyelik.entity.Musteri;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
@@ -32,11 +34,14 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /** Fabrika listesinin gruplaması ve "sipariş verildi" kuralları. Veritabanı gerekmez: repository'ler sahte (mock). */
@@ -46,8 +51,9 @@ class FabrikaListesiServiceTest {
 
     private final SiparisKalemiRepository kalemler = mock(SiparisKalemiRepository.class);
     private final OlcuRepository olculer = mock(OlcuRepository.class);
+    private final ApplicationEventPublisher olayYayinlayici = mock(ApplicationEventPublisher.class);
     private final FabrikaListesiServiceImpl servis =
-            new FabrikaListesiServiceImpl(mock(SiparisRepository.class), kalemler, olculer, new SiparisMapper());
+            new FabrikaListesiServiceImpl(mock(SiparisRepository.class), kalemler, olculer, new SiparisMapper(), olayYayinlayici);
 
     private final Siparis siparis = new Siparis();
     private final Tedarikci cinar = tedarikci(1L, "Çınar Tekstil");
@@ -148,6 +154,25 @@ class FabrikaListesiServiceTest {
         assertThrows(IsKuraliException.class, () -> servis.isaretle(DUKKAN, Set.of(1L), true));
         servis.isaretle(DUKKAN, Set.of(1L), false);
         assertNull(kalem.getFabrikaSiparisZamani());
+    }
+
+    @Test
+    void iptalFabrikayaBildirilinceSiparisVeTedarikciBasinaBirKezDuyurulur() {
+        idVer(siparis, 42L);
+        Kumas keten = urun(new Kumas(), 9L, "Keten", zeren);
+        KumasliKalem salon = kumasli(1L, keten, "7.50"), yatak = kumasli(2L, keten, "4.25");
+        salon.setFabrikaIptaliBekliyor(true);
+        yatak.setFabrikaIptaliBekliyor(true);
+        when(kalemler.findByIdInAndSiparisDukkanId(any(), any())).thenReturn(List.of(salon, yatak));
+
+        servis.iptaliBildirildi(DUKKAN, Set.of(1L, 2L));
+
+        assertFalse(salon.isFabrikaIptaliBekliyor());
+        assertFalse(yatak.isFabrikaIptaliBekliyor());
+        verify(olayYayinlayici).publishEvent(new FabrikaIptaliBildirildi(42L, DUKKAN, "Zeren Kumaş"));
+        // İkinci kez bildirilemez, yeni duyuru da çıkmaz
+        assertThrows(IsKuraliException.class, () -> servis.iptaliBildirildi(DUKKAN, Set.of(1L, 2L)));
+        verifyNoMoreInteractions(olayYayinlayici);
     }
 
     @Test

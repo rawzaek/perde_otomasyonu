@@ -63,6 +63,10 @@ export const dikisTalebiGeriCek = (siparisId: number) => apiDelete<void>(`/sipar
 
 // GET /api/terzi/dikis-isleri: terzinin alabileceği ve aldığı işler
 export const dikisIslerim = () => apiGet<DikisIsi[]>('/terzi/dikis-isleri')
+// Terzinin aldığı ve henüz bitirmediği işler. Dükkan en uzun süredir en eskisini beklediği için o başa gelir.
+export const uzerindekiIsler = (isler: DikisIsi[]) =>
+  isler.filter((i) => i.durum === 'KABUL_EDILDI')
+    .sort((a, b) => Date.parse(a.gonderilmeZamani) - Date.parse(b.gonderilmeZamani) || a.id - b.id)
 // PUT .../{id}/kabul: işi alır; ücret o anda sabitlenir
 export const dikisKabulEt = (id: number) => apiPut<DikisIsi>(`/terzi/dikis-isleri/${id}/kabul`, undefined)
 // PUT .../{id}/tamamla: dikiş bitti

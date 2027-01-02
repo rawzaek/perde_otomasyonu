@@ -36,7 +36,10 @@ import com.java.perde.siparis.fiyat.FiyatHesaplayici;
 import com.java.perde.siparis.fiyat.FiyatSonucu;
 import com.java.perde.siparis.fiyat.OlcuGirdisi;
 import com.java.perde.siparis.mapper.SiparisMapper;
+import com.java.perde.siparis.olay.FabrikaIptaliBekliyor;
+import com.java.perde.siparis.olay.OnaydakiFiyatDegisti;
 import com.java.perde.siparis.olay.SiparisDurumuDegisti;
+import com.java.perde.siparis.olay.SiparisOlusturuldu;
 import com.java.perde.siparis.repository.OlcuRepository;
 import com.java.perde.siparis.repository.SahaIsiRepository;
 import com.java.perde.siparis.repository.SiparisKalemiRepository;
@@ -119,6 +122,7 @@ public class SiparisServiceImpl implements SiparisService {
         siparisRepository.save(siparis);
         siparisKalemiRepository.saveAll(kalemler);
         olcuRepository.saveAll(olculer);
+        olayYayinlayici.publishEvent(new SiparisOlusturuldu(siparis.getId(), dukkanId, false));
 
         return cevapHazirla(siparis, kalemler, patronUyarilari, maliyetGorunur);
     }
@@ -129,7 +133,8 @@ public class SiparisServiceImpl implements SiparisService {
     @Transactional
     public SiparisResponse olculeriKaydet(Long dukkanId, Long calisanId, boolean patron,
                                           Long siparisId, Long kalemId, OlcuKaydetRequest istek) {
-        Siparis siparis = dukkaninSiparisiniGetir(dukkanId, siparisId);
+        // Kilit: ölçü (fiyat) değişirken müşteri eski fiyatı onaylayamaz
+        Siparis siparis = dukkaninSiparisiniKilitle(dukkanId, siparisId);
         if (siparis.isTadilat()) {
             throw new IsKuraliException("Tadilatta ölçü sipariş açılırken girilir, sonradan değiştirilemez");
         }
@@ -165,7 +170,12 @@ public class SiparisServiceImpl implements SiparisService {
         List<String> patronUyarilari = new ArrayList<>();
         fiyatHesapla(dukkanId, kalem, istek.olculer(), patronUyarilari);
         List<SiparisKalemi> kalemler = siparisKalemiRepository.findBySiparisIdOrderById(siparisId);
+        BigDecimal eskiUcret = siparis.getTahminiUcret();
         siparis.setTahminiUcret(toplamUcret(kalemler));
+        if (siparis.getDurum() == SiparisDurumKodu.ONAY_BEKLIYOR
+                && (eskiUcret == null || eskiUcret.compareTo(siparis.getTahminiUcret()) != 0)) {
+            olayYayinlayici.publishEvent(new OnaydakiFiyatDegisti(siparisId, dukkanId)); // Müşteriye yeni fiyat sorulur
+        }
         // save çağrılmaz: işlem içinde yüklenen kayıtlar değişince Hibernate işlem sonunda kendisi günceller
 
         return cevapHazirla(siparis, kalemler, patronUyarilari, patron);
@@ -338,7 +348,26 @@ public class SiparisServiceImpl implements SiparisService {
         Siparis siparis = dukkaninSiparisiniKilitle(dukkanId, siparisId);
         SiparisDurumKodu oncekiDurum = siparis.getDurum();
         siparis.iptalEt(istek.gerekce().trim()); // Teslim edilmiş ya da zaten iptalse burada 400 fırlar
-        return durumDegistiDuyur(siparis, siparisId, dukkanId, calisanId, oncekiDurum);
+        SiparisDurumResponse cevap = durumDegistiDuyur(siparis, siparisId, dukkanId, calisanId, oncekiDurum);
+        if (oncekiDurum == SiparisDurumKodu.HAZIRLANIYOR) {
+            fabrikaIptaliniIsaretle(siparisId, dukkanId);
+        }
+        return cevap;
+    }
+
+    // Hazırlanırken iptal edilen siparişin fabrikaya verilmiş ürünlerini "iptali bildirilecek" diye işaretler ve duyurur.
+    // Hazırlanıyor'dan sonraki durumlarda ürün fabrikadan gelmiş sayılır, bildirilecek bir şey kalmaz.
+    private void fabrikaIptaliniIsaretle(Long siparisId, Long dukkanId) {
+        boolean bildirilecekVar = false;
+        for (SiparisKalemi kalem : siparisKalemiRepository.findBySiparisIdOrderById(siparisId)) {
+            if (kalem.getFabrikaSiparisZamani() != null) {
+                kalem.setFabrikaIptaliBekliyor(true);
+                bildirilecekVar = true;
+            }
+        }
+        if (bildirilecekVar) {
+            olayYayinlayici.publishEvent(new FabrikaIptaliBekliyor(siparisId, dukkanId));
+        }
     }
 
     // Durum değişti duyurusu ve cevabı. Dinleyen @TransactionalEventListener kullanırsa kayıt kesinleşince çalışır;

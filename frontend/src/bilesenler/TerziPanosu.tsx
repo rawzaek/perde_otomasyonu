@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { dikisIslerim, uzerindekiIsler, type DikisIsi } from '../api/dikisTalebi.ts'
 import { hataMesaji } from '../api/istemci.ts'
-import { HESAP_BIRIMI_ADI, tl } from '../api/katalog.ts'
 import { anaListedenKopyala, eksikIsler, fiyatListelerim, type TerziFiyatListesi } from '../api/terziFiyat.ts'
 import { useOturum } from '../oturum/baglam.ts'
+import DikisIsiKarti from './DikisIsiKarti.tsx'
 import HataKutusu from './HataKutusu.tsx'
 import Simge from './Simge.tsx'
 
-// Fiyat özetinde gösterilen en fazla iş sayısı
-const OZET_UZUNLUGU = 6
+// Yeni ve alınan işlerin her birinden gösterilen en fazla kart sayısı
+const KART_SAYISI = 2
 
-/** Terzinin ana sayfası: ilk adımlar, eksik fiyatlar, çalıştığı dükkanlar ve ana fiyat listesinin özeti. */
+/** Terzinin ana sayfası: yeni ve üzerindeki işler, ilk adımlar, eksik fiyatlar ve çalıştığı dükkanlar. */
 export default function TerziPanosu() {
   const { kullanici } = useOturum()
   // Ana liste ve dükkan listeleri; yüklenene kadar null
   const [listeler, setListeler] = useState<TerziFiyatListesi[] | null>(null)
+  // Dikiş işleri; yüklenene kadar null
+  const [isler, setIsler] = useState<DikisIsi[] | null>(null)
   const [hata, setHata] = useState<string | null>(null)
   const [mesaj, setMesaj] = useState<string | null>(null)
   // Ana listeden kopyalanan dükkanın id'si; işlem yokken null
@@ -29,6 +32,9 @@ export default function TerziPanosu() {
     [],
   )
   useEffect(() => { yukle() }, [yukle])
+  useEffect(() => {
+    dikisIslerim().then(setIsler).catch((e) => setHata(hataMesaji(e, 'İşleriniz yüklenemedi.')))
+  }, [])
 
   // Dükkanda olmayan işleri ana listeden ekler
   async function kopyala(dukkanId: number, dukkanAd: string | null, sayi: number) {
@@ -54,6 +60,8 @@ export default function TerziPanosu() {
     .filter((d) => d.isler.length > 0)
   const fiyatVar = anaIsler.length > 0
   const dukkanVar = dukkanlar.length > 0
+  const yeniIsler = isler?.filter((i) => i.durum === 'BEKLIYOR') ?? []
+  const alinanIsler = uzerindekiIsler(isler ?? [])
 
   return (
     <>
@@ -71,6 +79,13 @@ export default function TerziPanosu() {
       {mesaj && <p className="bildirim basari" role="status">{mesaj}</p>}
       <HataKutusu mesaj={hata} />
       {listeler === null && !hata && <p className="soluk">Yükleniyor…</p>}
+
+      {/* Yapılacak işler sayfanın en üstünde durur */}
+      <IsBolumu baslik="Yeni işler" isler={yeniIsler} yol="/dikis-isleri" />
+      <IsBolumu baslik="Üzerinizdeki işler" isler={alinanIsler} yol="/dikis-isleri?sekme=aldiklarim" />
+      {isler !== null && dukkanVar && yeniIsler.length + alinanIsler.length === 0 && (
+        <p className="soluk is-bolumu">Şu an yapılacak iş yok. Dükkan iş gönderince burada görünür.</p>
+      )}
 
       {listeler !== null && (
         <>
@@ -99,42 +114,38 @@ export default function TerziPanosu() {
             </div>
           ))}
 
-          {(dukkanVar || fiyatVar) && (
-            <div className="iki-liste terzi-panosu">
-              {dukkanVar && (
-                <section>
-                  <div className="liste-basligi"><h2>Dükkanlarım</h2></div>
-                  <div className="dukkan-kartlari">
-                    {dukkanlar.map((d) => (
-                      <Link key={d.dukkanId} to={`/fiyat-listem?dukkan=${d.dukkanId}`}>
-                        <span className="dukkan-adi">{d.dukkanAd}<Simge ad="sagOk" /></span>
-                        <span>{d.kalemler.length === 0 ? 'Henüz fiyat yok' : `${d.kalemler.length} işin fiyatı var`}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </section>
-              )}
-              {fiyatVar && (
-                <section>
-                  <div className="liste-basligi">
-                    <h2>Fiyat listem</h2>
-                    <Link to="/fiyat-listem">{anaIsler.length > OZET_UZUNLUGU ? `Tümü (${anaIsler.length})` : 'Listeyi aç'}</Link>
-                  </div>
-                  <ul>
-                    {anaIsler.slice(0, OZET_UZUNLUGU).map((k) => (
-                      <li key={k.id} className="fiyat-satiri">
-                        <strong>{k.ad}</strong>
-                        <span>{tl(k.birimFiyat)} <small>{HESAP_BIRIMI_ADI[k.hesapBirimi]}</small></span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
+          {dukkanVar && (
+            <section className="terzi-panosu">
+              <div className="liste-basligi"><h2>Dükkanlarım</h2></div>
+              <div className="dukkan-kartlari">
+                {dukkanlar.map((d) => (
+                  <Link key={d.dukkanId} to={`/fiyat-listem?dukkan=${d.dukkanId}`}>
+                    <span className="dukkan-adi">{d.dukkanAd}<Simge ad="sagOk" /></span>
+                    <span>{d.kalemler.length === 0 ? 'Henüz fiyat yok' : `${d.kalemler.length} işin fiyatı var`}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
           )}
         </>
       )}
     </>
+  )
+}
+
+// Bir iş listesinin ilk kartları ve tamamına giden bağlantı; iş yoksa bölüm hiç görünmez
+function IsBolumu(p: { baslik: string; isler: DikisIsi[]; yol: string }) {
+  if (p.isler.length === 0) return null
+  return (
+    <section className="is-bolumu">
+      <div className="liste-basligi">
+        <h2>{p.baslik} ({p.isler.length})</h2>
+        <Link to={p.yol}>{p.isler.length > KART_SAYISI ? 'Tümünü gör' : 'İşlerime git'}</Link>
+      </div>
+      <div className="is-kartlari">
+        {p.isler.slice(0, KART_SAYISI).map((is) => <DikisIsiKarti key={is.id} is={is} yol={p.yol} />)}
+      </div>
+    </section>
   )
 }
 

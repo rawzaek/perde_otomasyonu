@@ -68,6 +68,12 @@ public class CalisanServiceImpl implements CalisanService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<Patron> dukkaninPatronlari(Long dukkanId) {
+        return calisanRepository.dukkaninPatronlari(dukkanId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Calisan dukkaninCalisaniniGetir(Long dukkanId, Long calisanId) {
         // unproxy: LAZY bağlantıdan gelmiş vekil nesnenin asıl sınıfı (Patron/Eleman) görülsün; yoksa instanceof şaşar
         Calisan calisan = Hibernate.unproxy(calisanGetir(calisanId), Calisan.class);

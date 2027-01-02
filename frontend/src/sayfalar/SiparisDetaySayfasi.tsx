@@ -225,7 +225,11 @@ export default function SiparisDetaySayfasi() {
                   {k.kumasMetresi != null && `, ${sayiYaz(k.kumasMetresi)} m kumaş`}
                 </p>
                 {/* Fabrika listesindeki işaret; tadilatta fabrikadan ürün istenmez */}
-                {k.fabrikaSiparisZamani ? (
+                {k.fabrikaIptaliBekliyor ? (
+                  <p className="bildirim uyari">
+                    Bu ürün fabrikaya verilmişti, iptalin bildirilmesi gerekiyor. <Link to="/fabrika">Fabrika listesine git</Link>
+                  </p>
+                ) : k.fabrikaSiparisZamani ? (
                   <p>Fabrikaya {gunAy(k.fabrikaSiparisZamani)} günü sipariş verildi.</p>
                 ) : siparis.durum === 'HAZIRLANIYOR' && !siparis.tadilat && (
                   <p className="soluk">Fabrikaya henüz sipariş verilmedi.</p>
